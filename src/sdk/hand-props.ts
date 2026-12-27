@@ -9,6 +9,19 @@ export interface PropPainter {
   link(x: number, y: number, z: number, endX: number, endY: number, endZ: number, diameter: number, color: number): void;
 }
 
+const bagDrop = .318, bagHeight = .43;
+
+/** Move a bag continuously from a palm to the ground in the same frame.
+ * A value of one sets the bottom flush with the pavement. */
+export function setDownBag(palm: PropPoint, amount: number): PropPoint {
+  const weight = Math.min(1, Math.max(0, amount));
+  return {
+    x: palm.x + (.45-palm.x)*weight,
+    y: palm.y + (bagDrop+bagHeight/2-palm.y)*weight,
+    z: palm.z + (.31-palm.z)*weight,
+  };
+}
+
 /** Submit one tool to a crowd renderer. Both palms and the ground are in the
  * same +X forward frame in meters. Tool tips follow the second palm when held. */
 export function drawHandProp(item: HandProp, paint: PropPainter, palm: PropPoint, other?: PropPoint, tilt = 0) {
@@ -25,7 +38,7 @@ export function drawHandProp(item: HandProp, paint: PropPainter, palm: PropPoint
       layer(-.005,.073,.056,0xb97142);
       break;
     case "bag":
-      paint.part(x,y-.318,z+.04,.36,.43,.173,0xdfad72);
+      paint.part(x,y-bagDrop,z+.04,.36,bagHeight,.173,0xdfad72);
       for (const side of [-1,1]) paint.link(x,y,z,x+side*.115,y-.17,z+.04,.023,0x563c22);
       break;
     case "meal":
