@@ -20,7 +20,7 @@ npx npc-sdk dialogue 12 48 --activity surfing --biome beach --temp 28 --rounds 3
 | `composeOutfit` | Layered Studio garment arrays (`Garment[]`) and compact crowd dress specs adapted to temperature, rain, snow, wind, sun, biome, regional fashion, and activity | None |
 | `speakExchange` / `speakSolo` | Multi-beat conversations and solo remarks with `DialogueMemory` anti-repetition, personality voice register, local city/food/transit grounding, and 9 languages (English plus 8 localized banks) | None |
 | `activities` | 57 outdoor human activities partitioned into 8 MECE domains (alpine winter, mountain wilderness, court and field sports, mind-body fitness, water and marine, urban culture, work and agriculture, and active mobility) | None |
-| `@npc.ing/sdk/wearables` | Procedural Three.js 3D head and neck accessories (beanies, caps, sun hats, ski helmets, bike helmets, hard hats, ski goggles, sunglasses, and scarves) | Optional peer: `three` |
+| `@npc.ing/sdk/wearables` | Three.js hats, helmets, eyewear, scarves, phones, umbrellas, stop paddles, and hand tool recipes | Optional peer: `three` |
 | `@npc.ing/sdk/client` | Zero-dependency client for downloading the verified 107-joint rigged glTF 2.0 `sample.glb` (`Idle` and `Walk` loops) and calling the hosted Studio preview API | None |
 
 ## Quickstart in JavaScript and TypeScript
@@ -91,6 +91,18 @@ const accessories = buildHeadAccessories({
 });
 if (accessories) headBone.add(accessories);
 ```
+
+A stop paddle, phone, or umbrella uses a grip at the origin in metres with +X forward. Attach the mesh to a grip aligned with the palm.
+
+```js
+import { Mesh } from "three";
+import { buildPropGeometry, propMaterial } from "@npc.ing/sdk/wearables";
+
+const paddle = new Mesh(buildPropGeometry("stop_paddle"), propMaterial());
+rightGrip.add(paddle);
+```
+
+For a crowd, share the geometry and material in an `InstancedMesh`. Use `umbrellaStyle(seed)` for a repeatable fabric color and width. Set the instance color to tint the canopy and scale X and Z by the width. Use `buildPropGeometry("umbrella", false)` for distant walkers. To draw other tools through your own renderer, pass `drawHandProp` a painter with `part` and `link` methods and the hand positions. Dispose of shared geometries and materials after the last wearer releases them.
 
 ## Build and run examples locally
 

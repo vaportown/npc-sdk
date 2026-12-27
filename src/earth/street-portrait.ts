@@ -6,7 +6,7 @@ import type { Garment } from "../wear/outfit";
 import { character, composeOutfit, personaOf, population, type EnvironmentContext, type Human, type OutfitPlan, type Persona } from "../sdk";
 import { eyes } from "../vendor/world/look";
 import { look } from "./pedestrian";
-import type { WearableSpec } from "./wearables";
+import type { WearableSpec } from "../sdk/wearables";
 
 // An adult from a fixed global slot. Crossing a district boundary changes
 // the street population, never the person at the controls.

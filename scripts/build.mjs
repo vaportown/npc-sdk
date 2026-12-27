@@ -37,7 +37,7 @@ await build({
 
 // 2. Three.js 3D accessories adapter (keeps "three" external as optional peerDependency).
 await build({
-  entryPoints: [resolve("src/earth/wearables.ts")],
+  entryPoints: [resolve("src/sdk/wearables.ts")],
   bundle: true,
   format: "esm",
   platform: "neutral",

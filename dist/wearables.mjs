@@ -1,4 +1,7 @@
-// src/earth/wearables.ts
+// src/sdk/prop-shapes.ts
+import * as T2 from "three";
+
+// src/sdk/headwear.ts
 import * as T from "three";
 function buildHeadAccessories(spec) {
   const hasAny = spec.headwear !== "none" || spec.sunglasses || spec.goggles || spec.scarf !== void 0;
@@ -172,8 +175,270 @@ function disposeHeadAccessories(group) {
   for (const m of materials) m.dispose();
   group.removeFromParent();
 }
+
+// src/sdk/prop-shapes.ts
+var white = 16777215;
+var enamel = 12457765;
+var nickel = 12370371;
+var rubber = 2435630;
+var Parts = class {
+  vertices = [];
+  normals = [];
+  colors = [];
+  pigment = [];
+  faces = [];
+  add(g, ink, dye = false) {
+    const c = new T2.Color(ink);
+    const base = this.vertices.length / 3;
+    const p = g.getAttribute("position"), n = g.getAttribute("normal");
+    for (let i = 0; i < p.count; i++) {
+      this.vertices.push(p.getX(i), p.getY(i), p.getZ(i));
+      this.normals.push(n.getX(i), n.getY(i), n.getZ(i));
+      this.colors.push(c.r, c.g, c.b);
+      this.pigment.push(+dye);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) this.faces.push(base + g.index.getX(i));
+    else for (let i = 0; i < p.count; i++) this.faces.push(base + i);
+    g.dispose();
+  }
+  rod(a, b, radius, ink, sides = 6, open = false) {
+    const from = new T2.Vector3(...a), to = new T2.Vector3(...b);
+    const dir = to.clone().sub(from), mid = from.lerp(to, 0.5);
+    const stem = new T2.CylinderGeometry(radius, radius, dir.length(), sides, 1, open);
+    stem.applyQuaternion(new T2.Quaternion().setFromUnitVectors(new T2.Vector3(0, 1, 0), dir.normalize()));
+    this.add(stem.translate(mid.x, mid.y, mid.z), ink);
+  }
+  bake(name) {
+    const g = new T2.BufferGeometry();
+    g.setAttribute("position", new T2.Float32BufferAttribute(this.vertices, 3));
+    g.setAttribute("normal", new T2.Float32BufferAttribute(this.normals, 3));
+    g.setAttribute("color", new T2.Float32BufferAttribute(this.colors, 3));
+    g.setAttribute("pigment", new T2.Float32BufferAttribute(this.pigment, 1));
+    g.setIndex(this.faces);
+    g.name = name;
+    g.computeBoundingSphere();
+    return g;
+  }
+};
+function stopText() {
+  const loop = (d) => {
+    const vertices = [];
+    for (let i = 0; i < d.length; i += 2) vertices.push(new T2.Vector2(d[i], d[i + 1]));
+    return vertices;
+  };
+  const s = new T2.Shape(loop([0, 3, 3, 0, 9, 0, 12, 3, 12, 9, 9, 12, 4, 12, 3, 13, 3, 16, 4, 17, 8, 17, 9, 16, 9, 14, 12, 14, 12, 17, 9, 20, 3, 20, 0, 17, 0, 11, 3, 9, 8, 9, 9, 8, 9, 4, 8, 3, 4, 3, 3, 4, 3, 6, 0, 6]));
+  const t = new T2.Shape(loop([0, 20, 12, 20, 12, 17, 7.6, 17, 7.6, 0, 4.4, 0, 4.4, 17, 0, 17]));
+  const o = new T2.Shape(loop([0, 3, 3, 0, 9, 0, 12, 3, 12, 17, 9, 20, 3, 20, 0, 17]));
+  o.holes.push(new T2.Path(loop([3, 4, 3, 16, 4, 17, 8, 17, 9, 16, 9, 4, 8, 3, 4, 3])));
+  const p = new T2.Shape(loop([0, 0, 3, 0, 3, 8, 9, 8, 12, 11, 12, 17, 9, 20, 0, 20]));
+  p.holes.push(new T2.Path(loop([3, 11, 3, 17, 8, 17, 9, 16, 9, 12, 8, 11])));
+  return [s, t, o, p];
+}
+function paddle(parts) {
+  const height = 0.556;
+  parts.rod([0, -0.14, 0], [0, 0.346, 0], 0.0125, nickel, 10);
+  parts.rod([0, -0.123, 0], [0, 0.102, 0], 0.017, rubber, 10);
+  for (const y of [-0.13, 0.1, 0.283, 0.304]) parts.rod([0, y, 0], [0, y + 9e-3, 0], 0.0185, y < 0 ? rubber : 15383109, 10);
+  const plate = (flat, depth, color) => {
+    const r = flat / (2 * Math.cos(Math.PI / 8));
+    parts.add(new T2.CylinderGeometry(r, r, depth, 8, 1, false, Math.PI / 8).rotateZ(-Math.PI / 2).translate(0, height, 0), color);
+  };
+  plate(0.466, 0.013, 5792625);
+  plate(0.461, 0.016, enamel);
+  plate(0.447, 0.02, white);
+  plate(0.418, 0.024, enamel);
+  const type = stopText();
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < type.length; i++) {
+      const glyph = new T2.ShapeGeometry(type[i]).translate(14.6 * i - 27.9, -10, 0).scale(65e-4, 65e-4, 1);
+      parts.add(glyph.rotateY(side * Math.PI / 2).translate(side * 0.015, height, 0), white);
+    }
+    for (const y of [height - 0.169, height + 0.169]) {
+      parts.add(new T2.SphereGeometry(5e-3, 8, 5).scale(0.46, 1, 1).translate(side * 0.013, y, 0), nickel);
+    }
+  }
+}
+var swatches = [10569525, 5401226, 15918549, 9514823, 2124904, 14854978, 3420997, 8231329, 14057617, 7840620, 5857398, 16172694];
+function umbrellaStyle(seed) {
+  const unit = (v) => v - Math.floor(v);
+  const n = unit(seed * 0.754877666 + Math.sin(seed * 537.1) * 13.29);
+  return { color: swatches[Math.floor(n * swatches.length)], width: 0.91 + 0.17 * unit(seed * 83.23) };
+}
+function umbrella(parts, fine) {
+  const point = (i, u, r) => {
+    const a = (i + u) * Math.PI / 4;
+    const fold = Math.sin(u * Math.PI);
+    const radius = 0.57 * r * (1 - 0.077 * fold * r * r);
+    const top = 0.86 - 0.255 * r * (0.18 + 0.82 * r) + 0.021 * r * r * fold;
+    return [Math.cos(a) * radius, top, Math.sin(a) * radius];
+  };
+  const rows = fine ? [0, 0.33, 0.62, 0.83, 0.978, 1] : [0, 0.62, 1], cols = fine ? 4 : 2;
+  for (let i = 0; i < 8; i++) {
+    const vertices = [], indices = [];
+    for (let j = 0; j < rows.length; j++) for (let k = 0; k <= cols; k++) {
+      vertices.push(...point(i, k / cols, rows[j]));
+      const end = vertices.length / 3 - 1;
+      if (!j || !k) continue;
+      indices.push(end - cols - 2, end, end - 1);
+      if (j > 1) indices.push(end - cols - 2, end - cols - 1, end);
+    }
+    const panel = new T2.BufferGeometry();
+    panel.setAttribute("position", new T2.Float32BufferAttribute(vertices, 3));
+    panel.setIndex(indices);
+    panel.computeVertexNormals();
+    parts.add(panel, i % 2 === 0 ? white : 15855081, true);
+    if (!fine) continue;
+    const ribs = rows.map((r) => point(i, 0, r)).map(([x, y, z]) => new T2.Vector3(x, y - 4e-3, z));
+    parts.add(new T2.TubeGeometry(new T2.CatmullRomCurve3(ribs), 4, 32e-4, 3, false), rubber);
+    parts.rod([0, 0.5, 0], ribs[2].toArray(), 3e-3, nickel, 3, true);
+  }
+  parts.rod([0, fine ? 0.04 : -0.07, 0], [0, 0.87, 0], 85e-4, nickel, fine ? 8 : 4, true);
+  parts.rod([0, 0.855, 0], [0, 0.896, 0], 0.013, rubber, fine ? 6 : 3, !fine);
+  if (fine) {
+    parts.rod([0, 0.482, 0], [0, 0.527, 0], 0.016, rubber);
+    parts.rod([0, -0.071, 0], [0, 0.071, 0], 0.017, rubber, 8);
+    parts.rod([0, 0.056, 0], [0, 0.082, 0], 0.018, nickel);
+    const bend = new T2.CatmullRomCurve3([[0, -0.06], [0, -0.103], [0.019, -0.137], [0.054, -0.136], [0.074, -0.094]].map(([x, y]) => new T2.Vector3(x, y, 0)));
+    parts.add(new T2.TubeGeometry(bend, 10, 0.014, 6, false), rubber);
+  }
+}
+function phone(parts) {
+  const edge = new T2.Shape();
+  edge.moveTo(-0.03, -0.075);
+  edge.lineTo(0.03, -0.075);
+  edge.quadraticCurveTo(0.038, -0.075, 0.038, -0.067);
+  edge.lineTo(0.038, 0.067);
+  edge.quadraticCurveTo(0.038, 0.075, 0.03, 0.075);
+  edge.lineTo(-0.03, 0.075);
+  edge.quadraticCurveTo(-0.038, 0.075, -0.038, 0.067);
+  edge.lineTo(-0.038, -0.067);
+  edge.quadraticCurveTo(-0.038, -0.075, -0.03, -0.075);
+  parts.add(new T2.ExtrudeGeometry(edge, { bevelEnabled: false, depth: 0.011, curveSegments: 3 }).translate(0, 0, -55e-4).rotateY(Math.PI / 2), 1646122);
+  parts.add(new T2.BoxGeometry(2e-3, 0.139, 0.069).translate(-65e-4, 0, 0), 4548232);
+  for (const h of [0.046, 0.062]) parts.add(new T2.CylinderGeometry(7e-3, 7e-3, 3e-3, 8).rotateZ(Math.PI / 2).translate(6e-3, h, 0.024), 527632);
+}
+function buildPropGeometry(kind, fine = true) {
+  const parts = new Parts();
+  if (kind === "umbrella") umbrella(parts, fine);
+  else if (kind === "stop_paddle") paddle(parts);
+  else if (kind === "phone") phone(parts);
+  else {
+    const scarf = kind === "scarf", shades = kind === "sunglasses", goggles = kind === "goggles";
+    const source = buildHeadAccessories({
+      headwear: scarf || shades || goggles ? "none" : kind,
+      headwearColor: white,
+      scarf: scarf ? white : void 0,
+      sunglasses: shades,
+      goggles
+    });
+    source.updateMatrixWorld(true);
+    source.traverse((o) => {
+      if (o instanceof T2.Mesh) {
+        const ink = o.material.color.getHex();
+        parts.add(o.geometry.clone().applyMatrix4(o.matrixWorld).rotateY(Math.PI / 2), ink, ink === white);
+      }
+    });
+    disposeHeadAccessories(source);
+  }
+  return parts.bake(kind);
+}
+function propMaterial() {
+  const paint = new T2.MeshPhongMaterial({ vertexColors: true, side: T2.DoubleSide, shininess: 24, specular: 2631978 });
+  paint.onBeforeCompile = (shader) => {
+    shader.vertexShader = "attribute float pigment;\n" + shader.vertexShader.replace(
+      "#include <color_vertex>",
+      "#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb=mix(color.rgb,vColor.rgb,pigment);\n#endif"
+    );
+  };
+  return paint;
+}
+
+// src/sdk/hand-props.ts
+function drawHandProp(item, paint, palm, other, tilt = 0) {
+  const { x, y, z } = palm;
+  const wood = 9789757, black = 2631987, steel = 6779258;
+  const ax = other ? other.x - x : 0.12, ay = other ? other.y - y : 0.14, az = other ? other.z - z : -0.12;
+  function layer(h, diameter, thickness, color) {
+    paint.part(x + h * Math.sin(tilt), y + h * Math.cos(tilt), z, diameter, thickness, diameter, color, tilt);
+  }
+  switch (item) {
+    case "cup":
+      layer(0, 0.069, 0.122, 16379612);
+      layer(0.059, 0.082, 0.014, 3616294);
+      layer(-5e-3, 0.073, 0.056, 12153154);
+      break;
+    case "bag":
+      paint.part(x, y - 0.318, z + 0.04, 0.36, 0.43, 0.173, 14658930);
+      for (const side of [-1, 1]) paint.link(x, y, z, x + side * 0.115, y - 0.17, z + 0.04, 0.023, 5651490);
+      break;
+    case "meal":
+      paint.part(x, y, z, 0.157, 0.065, 0.164, 13795657);
+      paint.part(x, y + 8e-3, z, 0.161, 0.019, 0.166, 7904320);
+      break;
+    case "hammer":
+      paint.part(x, y + 0.045, z, 0.044, 0.33, 0.042, wood);
+      paint.part(x, y + 0.19, z, 0.19, 0.068, 0.063, steel);
+      break;
+    case "racket":
+      paint.link(x, y, z, x + 0.27, y + 0.13, z, 0.048, black);
+      paint.part(x + 0.39, y + 0.19, z, 0.32, 0.43, 0.05, 14636599, -0.4);
+      paint.part(x + 0.39, y + 0.19, z, 0.272, 0.377, 0.058, 15329499, -0.4);
+      break;
+    case "ski_poles":
+    case "trekking_poles":
+      paint.link(x, y + 0.08, z, x - 0.24, 0.03, z + 0.05, 0.024, item === "ski_poles" ? 14103609 : steel);
+      paint.part(x - 0.22, 0.08, z + 0.04, 0.09, 0.02, 0.09, black);
+      break;
+    case "bat":
+    case "golf_club": {
+      const iron = item === "golf_club";
+      const far = (iron ? -0.85 : 0.66) / Math.max(1e-3, Math.hypot(ax, ay, az));
+      const near = iron ? 1.55 : -0.67;
+      paint.link(x + ax * near, y + ay * near, z + az * near, x + ax * far, y + ay * far, z + az * far, iron ? 0.024 : 0.055, iron ? steel : 12554324);
+      if (iron) paint.part(x + ax * far, y + ay * far, z + az * far, 0.13, 0.055, 0.065, black);
+      break;
+    }
+    case "fishing_rod": {
+      const tip = [x + 7.5 * ax, y + 7.5 * ay, z + 7.5 * az];
+      paint.link(x, y, z, ...tip, 0.022, 3163216);
+      paint.link(...tip, tip[0] + 0.1, -0.2, tip[2], 0.01, 14213350);
+      break;
+    }
+    case "guitar":
+      paint.part(x - 0.027, y - 0.018, z, 0.107, 0.307, 0.331, 12218165, 0.13);
+      paint.part(x + 0.031, y, z, 0.01, 0.089, 0.089, 3745049);
+      paint.link(x - 0.013, y + 0.018, z - 0.086, x - 0.013, y + 0.166, z - 0.626, 0.055, wood);
+      break;
+    case "paintbrush":
+      paint.link(x, y, z, x + 0.26, y + 0.08, z, 0.018, wood);
+      paint.part(x + 0.28, y + 0.09, z, 0.05, 0.028, 0.028, 13517604);
+      break;
+    case "binoculars":
+      for (const a of [-0.038, 0.038]) paint.part(x + 0.016, y, z + a, 0.138, 0.068, 0.068, black);
+      paint.part(x, y, z, 0.065, 0.034, 0.062, 3619139);
+      break;
+    case "camera":
+      paint.part(x, y, z, 0.074, 0.093, 0.151, black);
+      paint.part(x + 0.047, y, z, 0.072, 0.064, 0.064, steel);
+      break;
+    case "shovel": {
+      const extension = Math.min(5, (y - 0.096) / Math.max(0.1, -ay));
+      paint.link(x, y, z, x + ax * extension, 0.1, z + az * extension, 0.032, wood);
+      paint.part(x + ax * extension, 0.117, z + az * extension, 0.18, 0.218, 0.046, steel, 0.2);
+      break;
+    }
+    case "paddle":
+      paint.link(x + ax, y + ay, z + az, x - 2.6 * ax, y - 0.86, z - 2.6 * az, 0.03, steel);
+      paint.part(x - 2.6 * ax, y - 0.86, z - 2.6 * az, 0.14, 0.38, 0.035, 14964271);
+      break;
+  }
+}
 export {
   buildHeadAccessories,
+  buildPropGeometry,
   disposeHeadAccessories,
-  drawCrowdWearables
+  drawCrowdWearables,
+  drawHandProp,
+  propMaterial,
+  umbrellaStyle
 };
