@@ -475,7 +475,9 @@ export interface ActivityQuery {
 export function eligibleActivities(q: ActivityQuery): ActivitySpec[] {
   const temp = q.temperatureC ?? 20;
   const rain = q.rain ?? 0;
-  const snow = q.snow ?? 0;
+  const hasSnow = q.snow === undefined
+    ? q.biome === "alpine_snow" || q.domain === "alpine_winter"
+    : q.snow >= 0.08;
   const wind = q.windMps ?? 2;
   return activities.filter((a) => {
     if (q.domain && a.domain !== q.domain) return false;
@@ -484,7 +486,7 @@ export function eligibleActivities(q: ActivityQuery): ActivitySpec[] {
       return false;
     }
     if (q.hasWater === false && a.domain === "water_marine") return false;
-    if (a.requiresSnow && snow < 0.08 && q.biome !== "alpine_snow" && q.domain !== "alpine_winter") return false;
+    if (a.requiresSnow && !hasSnow) return false;
     if (a.minTempC !== undefined && temp < a.minTempC) return false;
     if (a.maxTempC !== undefined && temp > a.maxTempC) return false;
     if (a.maxRain !== undefined && rain > a.maxRain) return false;

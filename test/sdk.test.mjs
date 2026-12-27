@@ -7,6 +7,7 @@ import { mkdir, symlink, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { checkSnowFilters } from "./activity-snow.mjs";
 import {
   activities,
   activityById,
@@ -25,6 +26,13 @@ import {
 
 const root = resolve(".");
 const cli = resolve(root, "bin/cli.mjs");
+
+test("domain and biome filters respect explicit snow in the SDK and CLI", () => {
+  checkSnowFilters(eligibleActivities);
+  const args = ["activities", "--domain", "alpine_winter", "--biome", "mountain", "--temp", "-4", "--snow", "0", "--json"];
+  const json = execFileSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(json).activities, []);
+});
 
 test("package metadata, licenses, notices, and browser-pure bundle are complete", async () => {
   const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
