@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>@npc.ing/sdk Three.js character example</title>
+    <style>
+      body { margin: 0; background: #0c0d10; color: #f2f4ef; font: 14px/1.5 system-ui, sans-serif; }
+      #hud { position: fixed; left: 16px; top: 16px; max-width: 320px; padding: 12px 14px; background: #141619e6; border: 1px solid #2a2e32; border-radius: 12px; }
+      #hud h1 { margin: 0 0 6px; font-size: 16px; }
+      #hud p { margin: 4px 0; color: #b2b8bd; }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <h1 id="name">Loading character...</h1>
+      <p id="meta"></p>
+      <p id="line"></p>
+    </div>
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { population, speakSolo, DialogueMemory } from "@npc.ing/sdk";
+      import { buildHeadAccessories } from "@npc.ing/sdk/wearables";
+
+      const env = { temperatureC: -5, snow: 0.85, biome: "alpine_snow", activity: "downhill_skiing" };
+      const resident = population(42, { lat: 46.0207, lon: 7.7491 }).resident(0, { adult: true, env });
+      const memory = new DialogueMemory();
+
+      document.getElementById("name").textContent = `${resident.persona.name}, ${resident.persona.age}`;
+      document.getElementById("meta").textContent = `${resident.persona.archetype} | ${resident.outfit.summary}`;
+      document.getElementById("line").textContent = speakSolo(resident.persona, 0, { ...env, city: "Zermatt" }, memory);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+      camera.position.set(0, 1.35, 3.2);
+      camera.lookAt(0, 1.0, 0);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.4));
+      const key = new THREE.DirectionalLight(0xfff4e0, 1.8);
+      key.position.set(2, 4, 3);
+      scene.add(key);
+
+      const gltf = await new GLTFLoader().loadAsync("./sample.glb");
+      scene.add(gltf.scene);
+
+      const headBone = gltf.scene.getObjectByName("head");
+      if (headBone) {
+        const props = buildHeadAccessories({
+          headwear: resident.outfit.crowd.headwear,
+          headwearColor: resident.outfit.crowd.headwearColor,
+          sunglasses: resident.outfit.crowd.sunglasses,
+          goggles: resident.outfit.crowd.goggles,
+          scarf: resident.outfit.crowd.scarf,
+        });
+        if (props) headBone.add(props);
+      }
+
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const walk = gltf.animations.find((clip) => clip.name === "Walk");
+      if (walk) mixer.clipAction(walk).play();
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        mixer.update(clock.getDelta());
+        renderer.render(scene, camera);
+      }
+      animate();
+    </script>
+  </body>
+</html>

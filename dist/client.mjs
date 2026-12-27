@@ -1,0 +1,282 @@
+// src/client/npc.mjs
+var sampleSha256 = "26768acab231e27d5b5386fa126c6abab4473ec8f91c87a83f2e3a65d5d178c9";
+var origin = "https://npc.ing";
+var uid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+var pause = (n) => new Promise((done) => setTimeout(done, n));
+async function checksum(data) {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function newKey() {
+  return btoa(
+    String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))
+  ).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+var NPCError = class extends Error {
+  constructor(code, message, status = 0, delay = 0) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.retryAfter = delay;
+  }
+};
+function client(key) {
+  if (!/^[a-zA-Z0-9_-]{43,128}$/.test(key ?? ""))
+    throw new NPCError("invalid_key", "Use a valid project key.");
+  const check = (id) => {
+    if (!uid.test(id))
+      throw new NPCError("invalid_id", "Use a lowercase UUID.");
+  };
+  async function request(path, options = {}, binary = false) {
+    let res;
+    try {
+      res = await fetch(origin + path, {
+        ...options,
+        signal: AbortSignal.timeout(65e3),
+        redirect: "error",
+        cache: "no-store",
+        credentials: "omit",
+        headers: { ...options.headers, Authorization: "Bearer " + key }
+      });
+    } catch {
+      throw new NPCError(
+        "connection",
+        "Connection interrupted. Retry the same action.",
+        0,
+        4
+      );
+    }
+    const delay = Number(res.headers.get("retry-after")) || 0;
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new NPCError(
+        body.error || "http_error",
+        body.message || "Service unavailable.",
+        res.status,
+        delay
+      );
+    }
+    try {
+      return await (binary ? res.arrayBuffer() : res.json());
+    } catch {
+      throw new NPCError(
+        "connection",
+        "Response interrupted. Retry the same action.",
+        0,
+        4
+      );
+    }
+  }
+  function status(id) {
+    check(id);
+    return request("/v1/characters/" + id);
+  }
+  async function wait(id, { onState = () => {
+  }, signal, timeout = 6e5 } = {}) {
+    const end = Date.now() + timeout;
+    let last;
+    while (Date.now() < end) {
+      signal?.throwIfAborted();
+      let row;
+      try {
+        row = await status(id);
+      } catch (e) {
+        if (![0, 429, 503].includes(e.status)) throw e;
+        await pause(Math.min(60, e.retryAfter || 5) * 1e3);
+        continue;
+      }
+      if (last !== row.state) onState(row);
+      last = row.state;
+      if (last === "ready") return row;
+      if (last === "failed")
+        throw new NPCError(
+          "failed",
+          "No model was delivered. Your credit was released. Try a new request."
+        );
+      await pause(4e3);
+    }
+    throw new NPCError(
+      "pending",
+      "The job is taking longer. Resume with its ID."
+    );
+  }
+  async function download(asset) {
+    check(asset.id);
+    if (asset.state !== "ready" || !asset.sha256)
+      throw new NPCError("pending", "Wait for the job to be ready.");
+    for (let i = 0; ; i++) {
+      try {
+        const bytes = await request(
+          "/v1/characters/" + asset.id + "/model.glb",
+          {},
+          true
+        );
+        if (bytes.byteLength !== asset.bytes || await checksum(bytes) !== asset.sha256)
+          throw new NPCError(
+            "checksum",
+            "The model did not pass the integrity check."
+          );
+        return bytes;
+      } catch (e) {
+        if (i >= 15 || !(e.code === "connection" || e.status === 503)) throw e;
+        await pause(Math.min(e.retryAfter || 5, 20) * 1e3);
+      }
+    }
+  }
+  return {
+    register: () => request("/v1/projects", { method: "POST" }),
+    create(brief, action) {
+      check(action);
+      if (typeof brief !== "string" || !brief.trim() || brief.length > 600 || /[\x00-\x1f\x7f]/.test(brief))
+        throw new NPCError(
+          "invalid_request",
+          "Use a single line with up to 600 characters."
+        );
+      return request("/v1/characters", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": action
+        },
+        body: JSON.stringify({ brief })
+      });
+    },
+    status,
+    wait,
+    download
+  };
+}
+async function cli() {
+  const [, , task = "help", ...args] = process.argv;
+  if (["help", "--help", "-h"].includes(task)) {
+    console.log(`npc.ing  \u2022  https://npc.ing/sdk/
+
+node npc.mjs sample [file.glb]
+node npc.mjs create "brief" [file.glb] [--action UUID]
+node npc.mjs resume JOB_ID [file.glb]
+node npc.mjs status JOB_ID
+
+Use a fictional adult description. Create sends the text to OpenAI via Vercel.
+Without NPC_PROJECT_KEY, create registers a limited trial and saves its key
+in ~/.config/npc.ing with owner-only permissions. Retry a disconnected creation
+with the same --action UUID. Progress goes to stderr, JSON results to stdout.
+Files are never overwritten.`);
+    return;
+  }
+  if (!["sample", "create", "resume", "status"].includes(task))
+    throw new NPCError("usage", "Run node npc.mjs help");
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+  const home = (await import("node:os")).homedir();
+  const write = async (file, bytes) => {
+    try {
+      await fs.writeFile(file, new Uint8Array(bytes), {
+        flag: "wx",
+        mode: 384
+      });
+    } catch (e) {
+      throw new NPCError(
+        "output",
+        e.code === "EEXIST" ? "File already exists. Choose another path." : "Could not save the model."
+      );
+    }
+  };
+  if (task === "sample") {
+    const output2 = args[0] || "sample.glb";
+    const res = await fetch(origin + "/sdk/sample.glb", {
+      redirect: "error",
+      signal: AbortSignal.timeout(6e4)
+    });
+    if (!res.ok) throw new NPCError("download", "Sample unavailable.");
+    const bytes = await res.arrayBuffer();
+    const sha256 = await checksum(bytes);
+    if (sha256 !== sampleSha256)
+      throw new NPCError("checksum", "Sample integrity check failed.");
+    await write(output2, bytes);
+    console.log(
+      JSON.stringify({
+        output: output2,
+        bytes: bytes.byteLength,
+        sha256,
+        clips: ["Idle", "Walk"],
+        walkMetersPerSecond: 1.27
+      })
+    );
+    return;
+  }
+  const where = path.join(home, ".config", "npc.ing"), keyfile = path.join(where, "trial.key");
+  if (!args[0]) throw new NPCError("usage", "Run node npc.mjs help");
+  let key = process.env.NPC_PROJECT_KEY;
+  if (!key) {
+    try {
+      key = await fs.readFile(keyfile, "utf8");
+    } catch (e) {
+      if (e.code !== "ENOENT" || task !== "create")
+        throw new NPCError(
+          "no_key",
+          "Use the original project key or trial account."
+        );
+      await fs.mkdir(where, { recursive: true, mode: 448 });
+      key = newKey();
+      try {
+        await fs.writeFile(keyfile, key, { flag: "wx", mode: 384 });
+      } catch (e2) {
+        if (e2.code !== "EEXIST") throw e2;
+        key = await fs.readFile(keyfile, "utf8");
+      }
+    }
+  }
+  const npc = client(key);
+  if (task === "status") {
+    console.log(JSON.stringify(await npc.status(args[0])));
+    return;
+  }
+  let id = args[0];
+  const option = args.indexOf("--action");
+  if (option >= 0 && !uid.test(args[option + 1]))
+    throw new NPCError("usage", "Provide the UUID after --action.");
+  const action = option >= 0 ? args.splice(option, 2)[1] : crypto.randomUUID();
+  if (args.length > 2) throw new NPCError("usage", "Run node npc.mjs help");
+  if (task === "create") {
+    if (!process.env.NPC_PROJECT_KEY) {
+      try {
+        await npc.register();
+      } catch (e) {
+        if (e.code === "project_expired")
+          throw new NPCError(
+            "project_expired",
+            "This trial ended. Move ~/.config/npc.ing/trial.key aside to enroll a new project. Old downloads have expired.",
+            410
+          );
+        throw e;
+      }
+    }
+    console.error(JSON.stringify({ action }));
+    id = (await npc.create(args[0], action)).id;
+    console.error(JSON.stringify({ id }));
+  }
+  const ready = await npc.wait(id, {
+    onState: ({ state }) => console.error(JSON.stringify({ id, state }))
+  });
+  const output = args[1] || id + ".glb";
+  await write(output, await npc.download(ready));
+  console.log(JSON.stringify({ ...ready, output }));
+}
+if (typeof process !== "undefined" && process.versions?.node && process.argv[1] && import.meta.url.startsWith("file:")) {
+  const { pathToFileURL } = await import("node:url");
+  if (pathToFileURL(process.argv[1]).href === import.meta.url)
+    cli().catch((e) => {
+      console.error(
+        JSON.stringify({
+          error: e.code || "failed",
+          message: e instanceof NPCError ? e.message : "Operation failed. Check the connection and file permissions.",
+          retryAfter: e.retryAfter || void 0
+        })
+      );
+      process.exitCode = 1;
+    });
+}
+export {
+  NPCError,
+  client,
+  newKey
+};
