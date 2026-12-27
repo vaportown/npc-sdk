@@ -20,7 +20,7 @@ npx npc-sdk dialogue 12 48 --activity surfing --biome beach --temp 28 --rounds 3
 | `composeOutfit` | Layered Studio garment arrays (`Garment[]`) and compact crowd dress specs adapted to temperature, rain, snow, wind, sun, biome, regional fashion, and activity | None |
 | `speakExchange` / `speakSolo` | Multi-beat conversations and solo remarks with `DialogueMemory` anti-repetition, personality voice register, local city/food/transit grounding, and 9 languages (English plus 8 localized banks) | None |
 | `activities` | 57 outdoor human activities partitioned into 8 MECE domains (alpine winter, mountain wilderness, court and field sports, mind-body fitness, water and marine, urban culture, work and agriculture, and active mobility) | None |
-| `@npc.ing/sdk/wearables` | Three.js hats, helmets, eyewear, scarves, phones, umbrellas, stop paddles, and hand tool recipes | Optional peer: `three` |
+| `@npc.ing/sdk/wearables` | Three.js hats, helmets, eyewear, scarves, phones, umbrellas, stop paddles, hand tools, and sports equipment | Optional peer: `three` |
 | `@npc.ing/sdk/client` | Zero-dependency client for downloading the verified 107-joint rigged glTF 2.0 `sample.glb` (`Idle` and `Walk` loops) and calling the hosted Studio preview API | None |
 
 ## Quickstart in JavaScript and TypeScript
@@ -107,6 +107,16 @@ For a crowd, share the geometry and material in an `InstancedMesh`. Use `umbrell
 For outdoor scenes, call `walkingProp` once when the person enters the view and keep the result until they leave. A walk can start with a phone, an umbrella, or empty hands. Keeping that choice stable prevents a slowdown or conversation from changing the visible prop.
 
 The adapter also provides `drawLeash`, `drawRiderHelmet`, and `drawWaterGear` for renderers that batch their own geometry. Use `buildPropGeometry("coffee_cup")` for a cup with a sleeve and lid. Use `phoneScreen` to align a live viewfinder on the phone’s negative X face.
+
+Batch sports equipment through `drawSkateboard`, `drawInlineSkate`, `drawWinterGear`, and `drawExerciseMat`. Each receives an `ActivityPart` callback for boxes in metres. Keep the wearer’s position and heading in the scene. Pass both ankle joints to `drawWinterGear` for a skier in motion. The same adapter includes park equipment, a folding map, and the dimensions of delivery parcels.
+
+```js
+import { drawSkateboard, skateboardHeight } from "@npc.ing/sdk/wearables";
+
+const boxes = [];
+drawSkateboard((...part) => boxes.push(part), 0xef6436);
+console.log(boxes.length, skateboardHeight); // 10, 0.11
+```
 
 ## Build and run examples locally
 

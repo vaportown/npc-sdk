@@ -17,9 +17,16 @@ export declare function umbrellaStyle(seed: number): {
     width: number;
 };
 export type PropShape = "coffee_cup" | "stop_paddle" | "umbrella" | "phone" | "scarf" | "sunglasses" | "goggles" | Exclude<HeadwearProp, "none">;
+/** Emit a box in metres relative to the wearer or the ground under them.
+ * +X is forward, +Y is up and +Z is right. Tilt leans the top forward,
+ * spread leans it right. Both angles are in radians. */
+export type ActivityPart = (x: number, y: number, z: number, length: number, height: number, width: number, color: number, tilt?: number, spread?: number) => void;
 /** Submit one tool to a crowd renderer. Both palms and the ground are in the
  * same +X forward frame in meters. Tool tips follow the second palm when held. */
 export declare function drawHandProp(item: HandProp, paint: PropPainter, palm: PropPoint, other?: PropPoint, tilt?: number): void;
+/** Move a bag continuously from a palm to the ground in the same frame.
+ * A value of one sets the bottom flush with the pavement. */
+export declare function setDownBag(palm: PropPoint, amount: number): PropPoint;
 export type HandProp = "cup" | "meal" | "bag" | "hammer" | "racket" | "ski_poles" | "trekking_poles" | "bat" | "golf_club" | "fishing_rod" | "guitar" | "paintbrush" | "binoculars" | "camera" | "shovel" | "paddle";
 export interface PropPoint {
     readonly x: number;
@@ -37,6 +44,32 @@ export declare const crossingGuard: {
     readonly headwearColor: 15329346;
     readonly signal: "stop_paddle";
 };
+export declare const groceries: {
+    readonly orange: {
+        readonly diameter: 0.16;
+        readonly color: 15764516;
+    };
+    readonly apple: {
+        readonly diameter: 0.17;
+        readonly color: 13711404;
+    };
+};
+export declare const deliveryParcel: {
+    readonly meal: 15245618;
+    readonly package: 12286288;
+    readonly drone: {
+        readonly length: 0.37;
+        readonly height: 0.3;
+        readonly width: 0.34;
+    };
+    readonly android: {
+        readonly length: 0.343;
+        readonly height: 0.285;
+        readonly width: 0.378;
+    };
+};
+/** The two pages and the river crossing them pivot about a shared crease. */
+export declare function drawFoldedMap(part: ActivityPart, tilt?: number): void;
 /** The palm and collar are expressed in the same frame, in metres. */
 export declare function drawLeash(paint: PropPainter, palm: PropPoint, collar: PropPoint): void;
 /** Choose once on entering view, including the empty-handed case. A scripted
@@ -65,6 +98,55 @@ export interface RiderHelmetPainter {
     visor(center: HelmetPoint, radii: HelmetPoint): void;
     trim(path: readonly HelmetPoint[], halfWidths: readonly number[], halfHeights: readonly number[]): void;
 }
+/** Draw under the feet and return the height to add to the person's root.
+ * A push-up needs more room behind the hips to support the toes. */
+export declare function drawExerciseMat(part: ActivityPart, seed?: number, pose?: "yoga" | "pushup"): number;
+/** The origin follows the centre of the disc in flight. */
+export declare function drawFlyingDisc(part: ActivityPart): void;
+/** Place the origin at the kite's centre. Supply spread in radians and the
+ * sideways flutter in metres of tail sections 1 through 3, nearest first. */
+export declare function drawKite(part: ActivityPart, seed?: number, spread?: number, flutter?: (section: number) => number): void;
+/** Place the easel ahead of the artist, with the canvas facing back. */
+export declare function drawEasel(part: ActivityPart, forward?: number, painted?: boolean): void;
+/** Place the open case just ahead of the musician's right foot. */
+export declare function drawGuitarCase(part: ActivityPart, forward?: number): void;
+/** Place beside the angler, behind the casting hand. */
+export declare function drawTackleBox(part: ActivityPart): void;
+/** Place to the right of the workers' shared picking position. */
+export declare function drawHarvestCrate(part: ActivityPart): void;
+/** Diameter in metres and color as an sRGB integer. */
+export interface ParkBall {
+    readonly diameter: number;
+    readonly color: number;
+}
+/** Render a single ball at the centre of its flight or bounce. */
+export declare const parkBalls: Readonly<{
+    fetch: ParkBall;
+    soccer: ParkBall;
+    tennis: ParkBall;
+    basketball: ParkBall;
+    volleyball: ParkBall;
+    cricket: ParkBall;
+    baseball: ParkBall;
+    golf: ParkBall;
+}>;
+/** Ground at Y=0, grip tape at Y=0.11 m. Tilt the whole assembly about
+ * the centre of the grip tape. Positive angles lower the front wheels. */
+export declare function drawSkateboard(part: ActivityPart, paint: number, tilt?: number): void;
+/** Fit one skate under the sole of a shoe, 0.102 m above wheel contact.
+ * The distant wheel strip has the same footprint as the three wheels. */
+export declare function drawInlineSkate(part: ActivityPart, paint: number, sole: PropPoint, near?: boolean): void;
+/** Height of the flat riding surface above the ground in metres. */
+export declare const skateboardHeight = 0.11;
+/** Draw at ground level in the rider's heading. Poles follow the hands separately.
+ * Pass both ankles to follow a stride. The default stance is a downhill tuck. */
+export declare function drawWinterGear(kind: WinterGear, part: ActivityPart, seed: number, night?: number, boots?: WinterBoots): void;
+export type WinterGear = "skis_poles" | "nordic_skis" | "snowboard" | "snowshoes_poles" | "ice_skates" | "sled" | "snowmobile";
+/** Ankle joints in the rider's local pose, before applying the ground offset. */
+export type WinterBoots = readonly [
+    left: PropPoint,
+    right: PropPoint
+];
 /** Draw in the prop frame. Place the kayak grips at Z ±0.36, the kite
  * bar across X, and the rod butt at the origin pointing toward -X.
  * Sculling blades extend to either side of the centre between the handles. */

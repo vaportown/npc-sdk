@@ -1,6 +1,28 @@
 // Copyright 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
+import type { ActivityPart } from "./activity-parts";
 import type { PropPainter, PropPoint } from "./hand-props";
+
+export const groceries = {
+  orange: {diameter: .16, color: 0xf08c24},
+  apple: {diameter: .17, color: 0xd1382c},
+} as const;
+
+export const deliveryParcel = {
+  meal: 0xe8a132,
+  package: 0xbb7950,
+  drone: {length: .37, height: .3, width: .34},
+  android: {length: .343, height: .285, width: .378},
+} as const;
+
+/** The two pages and the river crossing them pivot about a shared crease. */
+export function drawFoldedMap(part: ActivityPart, tilt = 0) {
+  for (const side of [-1,1]) {
+    const angle = tilt-side*.28, x = side*.095*Math.cos(angle), y = -side*.095*Math.sin(angle);
+    part(x,y,0,.19,.004,.26,side<0 ? 0xf5f0d9 : 0xd4e6b4,angle);
+    part(x,y+.003,.027,.19,.002,.019,0x4c9fc1,angle);
+  }
+}
 
 /** A traffic-facing hand signal with a high-visibility uniform. */
 export const crossingGuard = {

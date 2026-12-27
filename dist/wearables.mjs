@@ -365,23 +365,33 @@ function buildPropGeometry(kind, fine = true) {
   return parts.bake(kind);
 }
 function propMaterial() {
-  const paint = new T2.MeshPhongMaterial({ vertexColors: true, side: T2.DoubleSide, shininess: 24, specular: 2631978 });
-  paint.onBeforeCompile = (shader) => {
+  const paint2 = new T2.MeshPhongMaterial({ vertexColors: true, side: T2.DoubleSide, shininess: 24, specular: 2631978 });
+  paint2.onBeforeCompile = (shader) => {
     shader.vertexShader = "attribute float pigment;\n" + shader.vertexShader.replace(
       "#include <color_vertex>",
       "#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb=mix(color.rgb,vColor.rgb,pigment);\n#endif"
     );
   };
-  return paint;
+  return paint2;
 }
 
 // src/sdk/hand-props.ts
-function drawHandProp(item, paint, palm, other, tilt = 0) {
+var bagDrop = 0.318;
+var bagHeight = 0.43;
+function setDownBag(palm, amount) {
+  const weight = Math.min(1, Math.max(0, amount));
+  return {
+    x: palm.x + (0.45 - palm.x) * weight,
+    y: palm.y + (bagDrop + bagHeight / 2 - palm.y) * weight,
+    z: palm.z + (0.31 - palm.z) * weight
+  };
+}
+function drawHandProp(item, paint2, palm, other, tilt = 0) {
   const { x, y, z } = palm;
-  const wood2 = 9789757, black = 2631987, steel = 6779258;
+  const wood2 = 9789757, black = 2631987, steel2 = 6779258;
   const ax = other ? other.x - x : 0.12, ay = other ? other.y - y : 0.14, az = other ? other.z - z : -0.12;
   function layer(h, diameter, thickness, color) {
-    paint.part(x + h * Math.sin(tilt), y + h * Math.cos(tilt), z, diameter, thickness, diameter, color, tilt);
+    paint2.part(x + h * Math.sin(tilt), y + h * Math.cos(tilt), z, diameter, thickness, diameter, color, tilt);
   }
   switch (item) {
     case "cup":
@@ -390,73 +400,90 @@ function drawHandProp(item, paint, palm, other, tilt = 0) {
       layer(-5e-3, 0.073, 0.056, 12153154);
       break;
     case "bag":
-      paint.part(x, y - 0.318, z + 0.04, 0.36, 0.43, 0.173, 14658930);
-      for (const side of [-1, 1]) paint.link(x, y, z, x + side * 0.115, y - 0.17, z + 0.04, 0.023, 5651490);
+      paint2.part(x, y - bagDrop, z + 0.04, 0.36, bagHeight, 0.173, 14658930);
+      for (const side of [-1, 1]) paint2.link(x, y, z, x + side * 0.115, y - 0.17, z + 0.04, 0.023, 5651490);
       break;
     case "meal":
-      paint.part(x, y, z, 0.157, 0.065, 0.164, 13795657);
-      paint.part(x, y + 8e-3, z, 0.161, 0.019, 0.166, 7904320);
+      paint2.part(x, y, z, 0.157, 0.065, 0.164, 13795657);
+      paint2.part(x, y + 8e-3, z, 0.161, 0.019, 0.166, 7904320);
       break;
     case "hammer":
-      paint.part(x, y + 0.045, z, 0.044, 0.33, 0.042, wood2);
-      paint.part(x, y + 0.19, z, 0.19, 0.068, 0.063, steel);
+      paint2.part(x, y + 0.045, z, 0.044, 0.33, 0.042, wood2);
+      paint2.part(x, y + 0.19, z, 0.19, 0.068, 0.063, steel2);
       break;
     case "racket":
-      paint.link(x, y, z, x + 0.27, y + 0.13, z, 0.048, black);
-      paint.part(x + 0.39, y + 0.19, z, 0.32, 0.43, 0.05, 14636599, -0.4);
-      paint.part(x + 0.39, y + 0.19, z, 0.272, 0.377, 0.058, 15329499, -0.4);
+      paint2.link(x, y, z, x + 0.27, y + 0.13, z, 0.048, black);
+      paint2.part(x + 0.39, y + 0.19, z, 0.32, 0.43, 0.05, 14636599, -0.4);
+      paint2.part(x + 0.39, y + 0.19, z, 0.272, 0.377, 0.058, 15329499, -0.4);
       break;
     case "ski_poles":
     case "trekking_poles":
-      paint.link(x, y + 0.08, z, x - 0.24, 0.03, z + 0.05, 0.024, item === "ski_poles" ? 14103609 : steel);
-      paint.part(x - 0.22, 0.08, z + 0.04, 0.09, 0.02, 0.09, black);
+      paint2.link(x, y + 0.08, z, x - 0.24, 0.03, z + 0.05, 0.024, item === "ski_poles" ? 14103609 : steel2);
+      paint2.part(x - 0.22, 0.08, z + 0.04, 0.09, 0.02, 0.09, black);
       break;
     case "bat":
     case "golf_club": {
       const iron = item === "golf_club";
       const far = (iron ? -0.85 : 0.66) / Math.max(1e-3, Math.hypot(ax, ay, az));
       const near = iron ? 1.55 : -0.67;
-      paint.link(x + ax * near, y + ay * near, z + az * near, x + ax * far, y + ay * far, z + az * far, iron ? 0.024 : 0.055, iron ? steel : 12554324);
-      if (iron) paint.part(x + ax * far, y + ay * far, z + az * far, 0.13, 0.055, 0.065, black);
+      paint2.link(x + ax * near, y + ay * near, z + az * near, x + ax * far, y + ay * far, z + az * far, iron ? 0.024 : 0.055, iron ? steel2 : 12554324);
+      if (iron) paint2.part(x + ax * far, y + ay * far, z + az * far, 0.13, 0.055, 0.065, black);
       break;
     }
     case "fishing_rod": {
       const tip = [x + 7.5 * ax, y + 7.5 * ay, z + 7.5 * az];
-      paint.link(x, y, z, ...tip, 0.022, 3163216);
-      paint.link(...tip, tip[0] + 0.1, -0.2, tip[2], 0.01, 14213350);
+      paint2.link(x, y, z, ...tip, 0.022, 3163216);
+      paint2.link(...tip, tip[0] + 0.1, -0.2, tip[2], 0.01, 14213350);
       break;
     }
     case "guitar":
-      paint.part(x - 0.027, y - 0.018, z, 0.107, 0.307, 0.331, 12218165, 0.13);
-      paint.part(x + 0.031, y, z, 0.01, 0.089, 0.089, 3745049);
-      paint.link(x - 0.013, y + 0.018, z - 0.086, x - 0.013, y + 0.166, z - 0.626, 0.055, wood2);
+      paint2.part(x - 0.027, y - 0.018, z, 0.107, 0.307, 0.331, 12218165, 0.13);
+      paint2.part(x + 0.031, y, z, 0.01, 0.089, 0.089, 3745049);
+      paint2.link(x - 0.013, y + 0.018, z - 0.086, x - 0.013, y + 0.166, z - 0.626, 0.055, wood2);
       break;
     case "paintbrush":
-      paint.link(x, y, z, x + 0.26, y + 0.08, z, 0.018, wood2);
-      paint.part(x + 0.28, y + 0.09, z, 0.05, 0.028, 0.028, 13517604);
+      paint2.link(x, y, z, x + 0.26, y + 0.08, z, 0.018, wood2);
+      paint2.part(x + 0.28, y + 0.09, z, 0.05, 0.028, 0.028, 13517604);
       break;
     case "binoculars":
-      for (const a of [-0.038, 0.038]) paint.part(x + 0.016, y, z + a, 0.138, 0.068, 0.068, black);
-      paint.part(x, y, z, 0.065, 0.034, 0.062, 3619139);
+      for (const a of [-0.038, 0.038]) paint2.part(x + 0.016, y, z + a, 0.138, 0.068, 0.068, black);
+      paint2.part(x, y, z, 0.065, 0.034, 0.062, 3619139);
       break;
     case "camera":
-      paint.part(x, y, z, 0.074, 0.093, 0.151, black);
-      paint.part(x + 0.047, y, z, 0.072, 0.064, 0.064, steel);
+      paint2.part(x, y, z, 0.074, 0.093, 0.151, black);
+      paint2.part(x + 0.047, y, z, 0.072, 0.064, 0.064, steel2);
       break;
     case "shovel": {
       const extension = Math.min(5, (y - 0.096) / Math.max(0.1, -ay));
-      paint.link(x, y, z, x + ax * extension, 0.1, z + az * extension, 0.032, wood2);
-      paint.part(x + ax * extension, 0.117, z + az * extension, 0.18, 0.218, 0.046, steel, 0.2);
+      paint2.link(x, y, z, x + ax * extension, 0.1, z + az * extension, 0.032, wood2);
+      paint2.part(x + ax * extension, 0.117, z + az * extension, 0.18, 0.218, 0.046, steel2, 0.2);
       break;
     }
     case "paddle":
-      paint.link(x + ax, y + ay, z + az, x - 2.6 * ax, y - 0.86, z - 2.6 * az, 0.03, steel);
-      paint.part(x - 2.6 * ax, y - 0.86, z - 2.6 * az, 0.14, 0.38, 0.035, 14964271);
+      paint2.link(x + ax, y + ay, z + az, x - 2.6 * ax, y - 0.86, z - 2.6 * az, 0.03, steel2);
+      paint2.part(x - 2.6 * ax, y - 0.86, z - 2.6 * az, 0.14, 0.38, 0.035, 14964271);
       break;
   }
 }
 
 // src/sdk/walking-props.ts
+var groceries = {
+  orange: { diameter: 0.16, color: 15764516 },
+  apple: { diameter: 0.17, color: 13711404 }
+};
+var deliveryParcel = {
+  meal: 15245618,
+  package: 12286288,
+  drone: { length: 0.37, height: 0.3, width: 0.34 },
+  android: { length: 0.343, height: 0.285, width: 0.378 }
+};
+function drawFoldedMap(part, tilt = 0) {
+  for (const side of [-1, 1]) {
+    const angle = tilt - side * 0.28, x = side * 0.095 * Math.cos(angle), y = -side * 0.095 * Math.sin(angle);
+    part(x, y, 0, 0.19, 4e-3, 0.26, side < 0 ? 16117977 : 13952692, angle);
+    part(x, y + 3e-3, 0.027, 0.19, 2e-3, 0.019, 5021633, angle);
+  }
+}
 var crossingGuard = {
   shirt: 14871608,
   headwear: "cap",
@@ -469,24 +496,169 @@ function walkingProp(start) {
     return "umbrella";
   return start.phoneRoll < 0.19 ? "phone" : "none";
 }
-function drawLeash(paint, palm, collar) {
-  paint.link(palm.x, palm.y, palm.z, collar.x, collar.y, collar.z, 0.021, 7745322);
+function drawLeash(paint2, palm, collar) {
+  paint2.link(palm.x, palm.y, palm.z, collar.x, collar.y, collar.z, 0.021, 7745322);
 }
 
 // src/sdk/rider-helmet.ts
-function drawRiderHelmet(paint, [x, y, z], detail = "near") {
+function drawRiderHelmet(paint2, [x, y, z], detail = "near") {
   if (detail === "shadow") {
-    paint.shell([x + 0.03, y + 0.16, z], [0.125, 0.14, 0.11]);
+    paint2.shell([x + 0.03, y + 0.16, z], [0.125, 0.14, 0.11]);
     return;
   }
-  paint.shell([x + 0.03, y + 0.17, z], [0.135, 0.13, 0.118]);
-  paint.visor([x + 0.085, y + 0.14, z], [0.085, 0.07, 0.092]);
+  paint2.shell([x + 0.03, y + 0.17, z], [0.135, 0.13, 0.118]);
+  paint2.visor([x + 0.085, y + 0.14, z], [0.085, 0.07, 0.092]);
   if (detail === "near") for (const sign of [-1, 1]) {
-    paint.trim([
+    paint2.trim([
       [x + 0.165, y + 0.175, z],
       [x + 0.139, y + 0.187, z + sign * 0.069],
       [x + 0.061, y + 0.18, z + sign * 0.115]
     ], [5e-3, 7e-3, 7e-3], [6e-3, 6e-3, 8e-3]);
+  }
+}
+
+// src/sdk/park-gear.ts
+var ball = (diameter, color) => Object.freeze({ diameter, color });
+var parkBalls = Object.freeze({
+  fetch: ball(0.119, 13692217),
+  soccer: ball(0.22, 16247247),
+  tennis: ball(0.107, 15269189),
+  basketball: ball(0.125, 14706216),
+  volleyball: ball(0.115, 16316140),
+  cricket: ball(0.065, 11871268),
+  baseball: ball(0.065, 16381938),
+  golf: ball(0.05, 16777215)
+});
+var mats = [7167144, 3048826, 13200220, 4027302, 5934178];
+var kites = [15027516, 15970861, 2593704, 9392040, 4170587];
+var paint = (colors2, seed) => colors2[Math.floor((seed - Math.floor(seed)) * colors2.length)];
+function drawExerciseMat(part, seed = 0, pose = "yoga") {
+  const thickness = 0.02, prone = pose === "pushup";
+  part(prone ? -0.12 : 0, thickness / 2, 0, 1.96, thickness, 0.75, prone ? 3622740 : paint(mats, seed));
+  return thickness;
+}
+function drawFlyingDisc(part) {
+  part(0, 0, 0, 0.28, 0.035, 0.28, 15879733);
+}
+function drawKite(part, seed = 0, spread = 0, flutter) {
+  part(0, 0, 0, 0.62, 0.62, 0.04, paint(kites, seed), -0.45, spread);
+  for (let k = 1; k <= 3; k++) part(-k * 0.28, -k * 0.48, flutter?.(k) ?? 0, 0.08, 0.36, 0.04, 16315624);
+}
+function drawEasel(part, forward = 0.72, painted = true) {
+  part(forward + 0.06, 0.72, 0, 0.08, 1.45, 0.08, 9068859, -0.12);
+  part(forward, 1.16, 0, 0.05, 0.62, 0.78, 16183264, -0.12);
+  if (painted) part(forward - 0.03, 1.16, 0, 0.02, 0.48, 0.62, 5015464, -0.12);
+}
+function drawGuitarCase(part, forward = 0.55) {
+  part(forward, 0.08, 0.18, 0.68, 0.12, 0.32, 4008480);
+}
+function drawTackleBox(part) {
+  part(-0.5, 0.18, 0.55, 0.44, 0.34, 0.28, 2975869);
+}
+function drawHarvestCrate(part) {
+  part(0, 0.22, 0.9, 0.68, 0.44, 0.48, 11040323);
+}
+
+// src/sdk/skate-gear.ts
+var grip = 2499879;
+var truck = 10593704;
+var urethane = 16312254;
+var skateboardHeight = 0.11;
+function drawSkateboard(part, paint2, tilt = 0) {
+  const c = Math.cos(tilt), s = Math.sin(tilt);
+  function place(x, y, z, length, height, width, color, kick = 0) {
+    const offset = y - skateboardHeight;
+    part(c * x + s * offset, skateboardHeight + c * offset - s * x, z, length, height, width, color, tilt + kick);
+  }
+  place(0, 0.094, 0, 0.706, 0.024, 0.229, paint2);
+  place(0, 0.106, 0, 0.695, 8e-3, 0.223, grip);
+  for (const end of [-1, 1]) {
+    place(0.368 * end, 0.114, 0, 0.138, 0.024, 0.218, paint2, -0.33 * end);
+    place(0.245 * end, 0.055, 0, 0.045, 0.056, 0.202, truck);
+    for (const side of [-1, 1]) place(0.245 * end, 0.036, 0.09 * side, 0.072, 0.072, 0.046, urethane);
+  }
+}
+function drawInlineSkate(part, paint2, sole, near = true) {
+  const { x, y, z } = sole;
+  part(x, y - 0.019, z, 0.283, 0.038, 0.054, grip);
+  if (near) {
+    for (let i = -1; i <= 1; i++) part(x + i * 0.094, y - 0.061, z, 0.082, 0.082, 0.037, paint2);
+  } else part(x, y - 0.061, z, 0.27, 0.082, 0.037, paint2);
+}
+
+// src/sdk/winter-gear.ts
+var colors = [14040112, 1989288, 15904302, 1740684, 8076149, 15232047, 2500912];
+var sledColors = [13123122, 2778780, 10184763, 2915669];
+var rubber2 = 1908516;
+var steel = 9477029;
+var frame = 3883597;
+var stance = [{ x: 0.034, y: 0.072, z: -0.156 }, { x: 0.034, y: 0.072, z: 0.156 }];
+function drawWinterGear(kind, part, seed, night = 0, boots = stance) {
+  const palette = kind === "sled" ? sledColors : colors;
+  const paint2 = palette[Math.floor((seed - Math.floor(seed)) * palette.length)];
+  if (kind === "snowmobile") return snowmobile(part, paint2, night);
+  if (kind === "sled") {
+    for (let i = -1; i <= 1; i++) part(0.05, 0.12, i * 0.16, 1.15, 0.052, 0.15, paint2);
+    for (const side of [-1, 1]) {
+      part(0.05, 0.023, side * 0.21, 1.13, 0.035, 0.04, steel);
+      part(0.666, 0.072, side * 0.21, 0.166, 0.035, 0.04, steel, -0.68);
+      part(0.05 + side * 0.36, 0.067, 0, 0.07, 0.061, 0.456, frame);
+    }
+    part(0.716, 0.13, 0, 0.056, 0.043, 0.51, paint2);
+    return;
+  }
+  if (kind === "snowboard") {
+    part(0.02, 0.019, 0, 1.36, 0.032, 0.29, paint2);
+    for (const end of [-1, 1]) {
+      part(0.02 + end * 0.726, 0.041, 0, 0.111, 0.031, 0.263, paint2, -0.39 * end);
+      part(0.23 * end, 0.048, 0.044 * end, 0.145, 0.029, 0.21, rubber2);
+    }
+    return;
+  }
+  for (const { x, y, z } of boots) {
+    const lift = Math.max(0, y - 0.072);
+    if (kind === "ice_skates") {
+      part(x + 0.04, lift + 0.012, z, 0.303, 0.021, 0.01, steel);
+      part(x + 0.04, lift + 0.03, z, 0.245, 0.022, 0.048, frame);
+    } else if (kind === "snowshoes_poles") {
+      part(x - 0.034, lift + 0.016, z, 0.515, 0.022, 0.218, frame);
+      part(x + 0.286, lift + 0.034, z, 0.14, 0.024, 0.183, frame, -0.26);
+      for (const side of [-1, 1]) part(x - 0.035, lift + 0.023, z + side * 0.108, 0.55, 0.034, 0.021, steel);
+      part(x + 0.05, lift + 0.044, z, 0.139, 0.039, 0.148, rubber2);
+    } else {
+      const nordic = kind === "nordic_skis";
+      const length = nordic ? 1.76 : 1.6, width = nordic ? 0.075 : 0.11;
+      part(x, lift + 0.015, z, length, 0.025, width, paint2);
+      part(x + length / 2 + 0.056, lift + 0.042, z, 0.134, 0.025, width * 0.92, paint2, -0.43);
+      part(x + 0.036, lift + 0.039, z, 0.232, 0.029, width, rubber2);
+    }
+  }
+}
+function snowmobile(part, paint2, night) {
+  part(-0.491, 0.138, 0, 1.122, 0.218, 0.397, rubber2);
+  for (let i = 0; i < 6; i++) part(-0.966 + 0.19 * i, 0.025, 0, 0.067, 0.044, 0.42, frame);
+  part(-0.472, 0.324, 0, 1.22, 0.142, 0.467, frame, -0.075);
+  part(-1.062, 0.212, 0, 0.035, 0.296, 0.453, rubber2, 0.29);
+  part(-1.085, 0.389, 0, 0.045, 0.058, 0.248, 12332065);
+  part(-0.255, 0.475, 0, 0.809, 0.207, 0.32, paint2);
+  part(-0.223, 0.589, 0, 0.756, 0.116, 0.321, 2698032, 0.083);
+  part(0.261, 0.463, 0, 0.284, 0.46, 0.274, paint2, 0.197);
+  part(0.723, 0.397, 0, 0.736, 0.315, 0.57, frame);
+  part(0.756, 0.622, 0, 0.8, 0.292, 0.596, paint2, 0.212);
+  part(1.111, 0.495, 0, 0.247, 0.196, 0.463, paint2, 0.273);
+  part(0.625, 0.92, 0, 0.038, 0.356, 0.483, 3162963, -0.459);
+  part(0.431, 0.9, 0, 0.048, 0.402, 0.056, steel, -0.209);
+  part(0.39, 1.09, 0, 0.027, 0.027, 0.51, steel);
+  for (const side of [-1, 1]) {
+    part(0.39, 1.09, side * 0.229, 0.043, 0.044, 0.135, rubber2);
+    part(0.064, 0.187, side * 0.233, 0.681, 0.034, 0.175, frame);
+    part(0.776, 0.624, side * 0.299, 0.317, 0.115, 0.016, rubber2, 0.212);
+    part(0.798, 0.624, side * 0.31, 0.24, 0.017, 0.012, steel, 0.212);
+    part(1.19, 0.593, side * 0.156, 0.056, 0.08, 0.138, night > 0.25 ? 16774084 : 10925758, -0.223);
+    part(0.776, 0.232, side * 0.364, 0.055, 0.368, 0.051, steel, -0.212, -side * 0.497);
+    part(0.806, 0.09, side * 0.444, 0.351, 0.066, 0.055, paint2);
+    part(0.849, 0.037, side * 0.444, 0.926, 0.047, 0.143, rubber2);
+    part(1.369, 0.075, side * 0.444, 0.162, 0.045, 0.129, rubber2, -0.526);
   }
 }
 
@@ -496,40 +668,40 @@ var navy = 2441557;
 var wood = 13013087;
 var metal = 7570825;
 var red = 13325120;
-function drawWaterGear(kind, paint, origin = [0, 0, 0]) {
+function drawWaterGear(kind, paint2, origin = [0, 0, 0]) {
   const [x, y, z] = origin;
   const point = (a, b, c = 0) => [x + a, y + b, z + c];
   if (kind === "kite_bar") {
-    paint.bar(point(-0.24, 0), point(0.24, 0), 0.019, carbon);
+    paint2.bar(point(-0.24, 0), point(0.24, 0), 0.019, carbon);
   } else if (kind === "sculling_oars") {
     for (const sign of [-1, 1]) {
-      paint.bar(point(0.16 * sign, 0), point(2.25 * sign, -0.38, 0.82), 0.016, wood);
-      paint.bar(point(0.15 * sign, 2e-3, -4e-3), point(0.41 * sign, -0.046, 0.1), 0.024, carbon);
-      paint.box(x + 2.32 * sign, y - 0.41, z + 0.84, 0.42, 0.025, 0.12, red);
+      paint2.bar(point(0.16 * sign, 0), point(2.25 * sign, -0.38, 0.82), 0.016, wood);
+      paint2.bar(point(0.15 * sign, 2e-3, -4e-3), point(0.41 * sign, -0.046, 0.1), 0.024, carbon);
+      paint2.box(x + 2.32 * sign, y - 0.41, z + 0.84, 0.42, 0.025, 0.12, red);
     }
   } else if (kind === "fishing_rod") {
-    const grip = (d) => point(-d, d * 1.67 / 2.05);
+    const grip2 = (d) => point(-d, d * 1.67 / 2.05);
     const tip = point(-2.91, 1.9);
-    paint.bar(grip(-0.045), grip(0.228), 0.014, wood);
-    paint.bar(grip(0.228), grip(0.262), 0.016, metal);
-    paint.bar(grip(0.262), grip(2.05), 0.01, navy);
-    paint.bar(grip(2.05), tip, 6e-3, navy);
-    paint.bar(tip, point(-4.6, -1.22), 2e-3, 16774364);
-    paint.bar(grip(0.244), point(-0.251, 0.107), 9e-3, carbon);
+    paint2.bar(grip2(-0.045), grip2(0.228), 0.014, wood);
+    paint2.bar(grip2(0.228), grip2(0.262), 0.016, metal);
+    paint2.bar(grip2(0.262), grip2(2.05), 0.01, navy);
+    paint2.bar(grip2(2.05), tip, 6e-3, navy);
+    paint2.bar(tip, point(-4.6, -1.22), 2e-3, 16774364);
+    paint2.bar(grip2(0.244), point(-0.251, 0.107), 9e-3, carbon);
     const rim = (i, offset) => point(0.048 * Math.sin(i * Math.PI / 6) - 0.251, 0.048 * Math.cos(i * Math.PI / 6) + 0.107, offset);
     for (let i = 0; i < 12; i++) {
-      paint.quad(rim(i, 0.032), rim(i + 1, 0.032), rim(i + 1, -0.032), rim(i, -0.032), metal);
-      paint.triangle(rim(i, -0.032), rim(i + 1, -0.032), point(-0.251, 0.107, -0.041), carbon);
-      paint.triangle(rim(i + 1, 0.032), rim(i, 0.032), point(-0.251, 0.107, 0.041), carbon);
+      paint2.quad(rim(i, 0.032), rim(i + 1, 0.032), rim(i + 1, -0.032), rim(i, -0.032), metal);
+      paint2.triangle(rim(i, -0.032), rim(i + 1, -0.032), point(-0.251, 0.107, -0.041), carbon);
+      paint2.triangle(rim(i + 1, 0.032), rim(i, 0.032), point(-0.251, 0.107, 0.041), carbon);
     }
-    paint.box(x - 4.6, y - 1.33, z, 0.12, 0.27, 0.12, red);
+    paint2.box(x - 4.6, y - 1.33, z, 0.12, 0.27, 0.12, red);
   } else if (kind === "kayak_paddle") {
-    paint.sweep(origin, [[-0.843, 0, 0.016, 0.016], [0.843, 0, 0.016, 0.016]], () => carbon, 10);
+    paint2.sweep(origin, [[-0.843, 0, 0.016, 0.016], [0.843, 0, 0.016, 0.016]], () => carbon, 10);
     for (const sign of [-1, 1]) {
       const section = (along, width, height, camber = 0) => [sign * along, camber, width, height];
-      paint.sweep(origin, [section(0.257, 0.018, 0.018), section(0.464, 0.018, 0.018)], () => navy, 10);
-      paint.sweep(origin, [section(0.674, 0.019, 0.019), section(0.686, 0.04, 0.04), section(0.696, 0.02, 0.02)], () => carbon, 10);
-      paint.sweep(origin, [
+      paint2.sweep(origin, [section(0.257, 0.018, 0.018), section(0.464, 0.018, 0.018)], () => navy, 10);
+      paint2.sweep(origin, [section(0.674, 0.019, 0.019), section(0.686, 0.04, 0.04), section(0.696, 0.02, 0.02)], () => carbon, 10);
+      paint2.sweep(origin, [
         section(0.727, 0.017, 0.017),
         section(0.81, 0.032, 0.017),
         section(0.91, 0.067, 0.013),
@@ -544,14 +716,30 @@ export {
   buildHeadAccessories,
   buildPropGeometry,
   crossingGuard,
+  deliveryParcel,
   disposeHeadAccessories,
   drawCrowdWearables,
+  drawEasel,
+  drawExerciseMat,
+  drawFlyingDisc,
+  drawFoldedMap,
+  drawGuitarCase,
   drawHandProp,
+  drawHarvestCrate,
+  drawInlineSkate,
+  drawKite,
   drawLeash,
   drawRiderHelmet,
+  drawSkateboard,
+  drawTackleBox,
   drawWaterGear,
+  drawWinterGear,
+  groceries,
+  parkBalls,
   phoneScreen,
   propMaterial,
+  setDownBag,
+  skateboardHeight,
   umbrellaStyle,
   walkingProp
 };
