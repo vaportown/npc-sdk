@@ -9,7 +9,7 @@ import ts from "typescript";
 // declarations in one file so a consumer never resolves a Studio import.
 export async function declarations() {
   const entry = resolve("src/sdk/index.ts");
-  const adapter = resolve("src/earth/wearables.ts");
+  const adapter = resolve("src/sdk/wearables.ts");
   const program = ts.createProgram([entry, adapter], {
     declaration: true,
     emitDeclarationOnly: true,
