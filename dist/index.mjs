@@ -2552,7 +2552,7 @@ var activityById = Object.fromEntries(
 function eligibleActivities(q) {
   const temp = q.temperatureC ?? 20;
   const rain = q.rain ?? 0;
-  const snow = q.snow ?? 0;
+  const hasSnow = q.snow === void 0 ? q.biome === "alpine_snow" || q.domain === "alpine_winter" : q.snow >= 0.08;
   const wind = q.windMps ?? 2;
   return activities.filter((a) => {
     if (q.domain && a.domain !== q.domain) return false;
@@ -2561,7 +2561,7 @@ function eligibleActivities(q) {
       return false;
     }
     if (q.hasWater === false && a.domain === "water_marine") return false;
-    if (a.requiresSnow && snow < 0.08 && q.biome !== "alpine_snow" && q.domain !== "alpine_winter") return false;
+    if (a.requiresSnow && !hasSnow) return false;
     if (a.minTempC !== void 0 && temp < a.minTempC) return false;
     if (a.maxTempC !== void 0 && temp > a.maxTempC) return false;
     if (a.maxRain !== void 0 && rain > a.maxRain) return false;
