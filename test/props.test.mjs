@@ -3,10 +3,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { buildPropGeometry, drawHandProp, propMaterial, umbrellaStyle, drawRiderHelmet, drawWaterGear, walkingProp, drawLeash, phoneScreen } from "@npc.ing/sdk/wearables";
+import { crossingGuard, buildPropGeometry, drawHandProp, propMaterial, umbrellaStyle, drawRiderHelmet, drawWaterGear, walkingProp, drawLeash, phoneScreen } from "@npc.ing/sdk/wearables";
 
 test("the stop paddle has an octagonal rim and a legible legend on each side", () => {
-  const g = buildPropGeometry("stop_paddle");
+  assert.equal(crossingGuard.signal,"stop_paddle");
+  assert.equal(crossingGuard.headwear,"cap");
+  const g = buildPropGeometry(crossingGuard.signal);
   const p = g.getAttribute("position"), ink = g.getAttribute("color");
   const rim = new Set(), faces = [[], []];
   for (let i = 0; i < p.count; ++i) {
@@ -116,4 +118,17 @@ test("a live viewfinder sits on the front of the phone", () => {
   assert.ok(Math.abs(g.boundingBox.min.x + phoneScreen.offset)<1e-6);
   assert.ok(phoneScreen.width<2*g.boundingBox.max.z && phoneScreen.height<2*g.boundingBox.max.y);
   g.dispose();
+});
+
+test("both fishing reel end caps face outward with single-sided materials", () => {
+  let caps=0;
+  drawWaterGear("fishing_rod", {
+    bar(){}, quad(){}, box(){},
+    triangle(a,b,c) {
+      const nz=(b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+      assert.ok(nz*c[2]>0);
+      caps++;
+    },
+  });
+  assert.equal(caps,24);
 });

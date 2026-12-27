@@ -30,6 +30,13 @@ export interface PropPainter {
     part(x: number, y: number, z: number, length: number, height: number, width: number, color: number, tilt?: number): void;
     link(x: number, y: number, z: number, endX: number, endY: number, endZ: number, diameter: number, color: number): void;
 }
+/** A traffic-facing hand signal with a high-visibility uniform. */
+export declare const crossingGuard: {
+    readonly shirt: 14871608;
+    readonly headwear: "cap";
+    readonly headwearColor: 15329346;
+    readonly signal: "stop_paddle";
+};
 /** The palm and collar are expressed in the same frame, in metres. */
 export declare function drawLeash(paint: PropPainter, palm: PropPoint, collar: PropPoint): void;
 /** Choose once on entering view, including the empty-handed case. A scripted

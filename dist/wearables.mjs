@@ -457,6 +457,12 @@ function drawHandProp(item, paint, palm, other, tilt = 0) {
 }
 
 // src/sdk/walking-props.ts
+var crossingGuard = {
+  shirt: 14871608,
+  headwear: "cap",
+  headwearColor: 15329346,
+  signal: "stop_paddle"
+};
 function walkingProp(start) {
   if (start.talking || start.speed > 1.85) return "none";
   if (start.rain > 0.03 && (start.umbrella ?? start.umbrellaRoll < Math.min(0.82, 0.38 + start.rain)))
@@ -513,8 +519,8 @@ function drawWaterGear(kind, paint, origin = [0, 0, 0]) {
     const rim = (i, offset) => point(0.048 * Math.sin(i * Math.PI / 6) - 0.251, 0.048 * Math.cos(i * Math.PI / 6) + 0.107, offset);
     for (let i = 0; i < 12; i++) {
       paint.quad(rim(i, 0.032), rim(i + 1, 0.032), rim(i + 1, -0.032), rim(i, -0.032), metal);
-      for (const face of [-1, 1])
-        paint.triangle(rim(i, 0.032 * face), rim(i + 1, 0.032 * face), point(-0.251, 0.107, 0.041 * face), carbon);
+      paint.triangle(rim(i, -0.032), rim(i + 1, -0.032), point(-0.251, 0.107, -0.041), carbon);
+      paint.triangle(rim(i + 1, 0.032), rim(i, 0.032), point(-0.251, 0.107, 0.041), carbon);
     }
     paint.box(x - 4.6, y - 1.33, z, 0.12, 0.27, 0.12, red);
   } else if (kind === "kayak_paddle") {
@@ -537,6 +543,7 @@ function drawWaterGear(kind, paint, origin = [0, 0, 0]) {
 export {
   buildHeadAccessories,
   buildPropGeometry,
+  crossingGuard,
   disposeHeadAccessories,
   drawCrowdWearables,
   drawHandProp,

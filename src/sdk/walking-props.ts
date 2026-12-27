@@ -2,6 +2,14 @@
 // SPDX-License-Identifier: MIT
 import type { PropPainter, PropPoint } from "./hand-props";
 
+/** A traffic-facing hand signal with a high-visibility uniform. */
+export const crossingGuard = {
+  shirt: 0xe2ec38,
+  headwear: "cap",
+  headwearColor: 0xe9e842,
+  signal: "stop_paddle",
+} as const;
+
 export type WalkingProp = "phone" | "umbrella" | "none";
 export interface WalkStart {
   readonly speed: number;

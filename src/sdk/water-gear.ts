@@ -47,8 +47,9 @@ export function drawWaterGear(kind: WaterGear, paint: WaterGearPainter, origin: 
       point(.048*Math.sin(i*Math.PI/6)-.251, .048*Math.cos(i*Math.PI/6)+.107, offset);
     for (let i=0; i<12; i++) {
       paint.quad(rim(i,.032),rim(i+1,.032),rim(i+1,-.032),rim(i,-.032),metal);
-      for (const face of [-1,1])
-        paint.triangle(rim(i,.032*face),rim(i+1,.032*face),point(-.251,.107,.041*face),carbon);
+      // The rim advances clockwise as seen from +Z.
+      paint.triangle(rim(i,-.032),rim(i+1,-.032),point(-.251,.107,-.041),carbon);
+      paint.triangle(rim(i+1,.032),rim(i,.032),point(-.251,.107,.041),carbon);
     }
     paint.box(x-4.6,y-1.33,z,.12,.27,.12,red);
   } else if (kind === "kayak_paddle") {
