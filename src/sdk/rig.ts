@@ -1,3 +1,5 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
 import { guest, shoeMask, sleeveMask, type Character } from "../cast/world";
 
 export const baseHeight = 1.78;

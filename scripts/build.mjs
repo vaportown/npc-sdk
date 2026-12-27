@@ -30,7 +30,7 @@ await build({
   target: "es2022",
   outfile: resolve(dist, "index.mjs"),
   banner: {
-    js: "// @npc.ing/sdk - Procedural character, persona, dialogue, wardrobe, and activity engine.\n// License: MIT AND FSL-1.1-MIT (see LICENSE.md and NOTICE.md).",
+    js: "// @npc.ing/sdk - Open-source procedural character, persona, dialogue, wardrobe, and activity engine.\n// License: MIT (see LICENSE.md and NOTICE.md).",
   },
 });
 

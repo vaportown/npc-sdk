@@ -1,5 +1,5 @@
 // Copyright 2026 XTE Industries LLC
-// SPDX-License-Identifier: FSL-1.1-MIT
+// SPDX-License-Identifier: MIT
 // Open-source runtime for synthetic casts, demographics, personalities,
 // weather/locale fashion, MECE Earth activities, and organic procedural speech.
 import { pants, shirts, type Character } from "../cast/world";

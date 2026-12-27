@@ -1,3 +1,5 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
 // Append-only, head-local studio controls. Unedited drafts have no
 // extension. Each group fits in a safe integer (7^18 - 1 for the face).
 export const facial = [

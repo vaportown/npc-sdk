@@ -29,7 +29,7 @@ const cli = resolve(root, "bin/cli.mjs");
 test("package metadata, licenses, notices, and browser-pure bundle are complete", async () => {
   const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
   assert.equal(pkg.name, "@npc.ing/sdk");
-  assert.equal(pkg.license, "MIT AND FSL-1.1-MIT");
+  assert.equal(pkg.license, "MIT");
   assert.equal(pkg.sideEffects, false);
   assert.ok(pkg.exports["."]?.import);
   assert.ok(pkg.exports["./wearables"]?.import);
@@ -37,7 +37,6 @@ test("package metadata, licenses, notices, and browser-pure bundle are complete"
 
   const license = await readFile(resolve(root, "LICENSE.md"), "utf8");
   assert.match(license, /MIT License/);
-  assert.match(license, /FSL-1\.1-MIT/);
 
   const notice = await readFile(resolve(root, "NOTICE.md"), "utf8");
   for (const required of [

@@ -2,7 +2,7 @@
   "name": "@npc.ing/sdk",
   "version": "1.0.0",
   "description": "Open-source procedural character, personality, organic dialogue, weather-aware wardrobe, and Studio glTF 2.0 GLB generator.",
-  "license": "MIT AND FSL-1.1-MIT",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

@@ -1,5 +1,5 @@
-// @npc.ing/sdk - Procedural character, persona, dialogue, wardrobe, and activity engine.
-// License: MIT AND FSL-1.1-MIT (see LICENSE.md and NOTICE.md).
+// @npc.ing/sdk - Open-source procedural character, persona, dialogue, wardrobe, and activity engine.
+// License: MIT (see LICENSE.md and NOTICE.md).
 
 // src/vendor/world/look.ts
 var scales = [
