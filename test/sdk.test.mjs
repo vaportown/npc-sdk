@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, symlink, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -178,7 +178,16 @@ test("wearables dispose cleanly and TypeScript declarations typecheck strictly",
 
   const dir = await mkdtemp(join(tmpdir(), "npc-sdk-dts-"));
   try {
-    const file = join(dir, "consumer.ts");
+    // Use the files and export map a package consumer actually receives.
+    const folder = join(dir, "node_modules/@npc.ing/sdk");
+    await mkdir(folder, {recursive:true});
+    const archive = execFileSync("npm", ["pack", "--cache", join(dir, "cache"), "--silent", "--offline", "--ignore-scripts", "--pack-destination", dir], {
+      cwd: root, encoding:"utf8",
+    }).trim();
+    execFileSync("tar", ["-xzf", join(dir, archive), "--strip-components=1", "-C", folder]);
+    await symlink(resolve("node_modules/three"),join(dir,"node_modules/three"),"dir");
+    await symlink(resolve("node_modules/@types"),join(dir,"node_modules/@types"),"dir");
+    const file = join(dir, "consumer.mts");
     await writeFile(
       file,
       `
@@ -186,10 +195,20 @@ test("wearables dispose cleanly and TypeScript declarations typecheck strictly",
         activities, activityById, activityDomains, composeOutfit, DialogueMemory,
         eligibleActivities, locate, looks, persona, population, speakExchange,
         speakSolo, streetPortraitBundle, type Archetype, type FashionStyle, type Character,
-      } from "${resolve(root, "dist/index")}";
-      import { buildHeadAccessories, disposeHeadAccessories } from "${resolve(root, "dist/wearables")}";
-      import { client, newKey } from "${resolve(root, "dist/client")}";
+      } from "@npc.ing/sdk";
+      import { buildHeadAccessories, disposeHeadAccessories } from "@npc.ing/sdk/wearables";
+      import { client, newKey } from "@npc.ing/sdk/client";
 
+      import { pack, unpack, character, type PackedCharacter } from "@npc.ing/sdk";
+      const model = character(population(42).human(7));
+      const saved: PackedCharacter = pack(model);
+      // @ts-expect-error The packed representation is numeric.
+      const bad: string = pack(model);
+      if (!Array.isArray(saved) || !saved.every(Number.isFinite)) throw Error("pack");
+      if (saved.length !== 10) throw Error("unexpected portrait length");
+      for (const version of [saved.slice(0, 8), saved, [...saved, 1]]) {
+        if (JSON.stringify(pack(unpack(version))) !== JSON.stringify(version)) throw Error("round trip");
+      }
       const loc = locate({ lat: 46.02, lon: 7.75 });
       const p = persona(42, { location: loc });
       const a: Archetype = p.archetype;
@@ -207,15 +226,19 @@ test("wearables dispose cleanly and TypeScript declarations typecheck strictly",
       const gear = buildHeadAccessories({ headwear: "beanie", headwearColor: 0x223344 });
       if (gear) disposeHeadAccessories(gear);
       const api = client(newKey());
+      const job = api.job("11111111-1111-4111-8111-111111111111");
+      const resume = async () => (await job.wait()).sha256.toUpperCase();
+      void resume;
       let c: Character | undefined;
       void [activities, activityById, activityDomains, composeOutfit, a, f, n, s, ex, solo, acts, summary, api, c];
       `,
     );
     execFileSync(
       tscBin,
-      ["--noEmit", "--strict", "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "Bundler", "--skipLibCheck", file],
-      { encoding: "utf8", timeout: 20000 },
+      ["--strict", "--target", "ES2022", "--module", "NodeNext", "--types", "three", file],
+      { cwd: dir, encoding: "utf8", timeout: 90000 },
     );
+    execFileSync(process.execPath, [join(dir, "consumer.mjs")], {cwd: dir, timeout: 15000});
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

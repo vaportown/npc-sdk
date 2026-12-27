@@ -4,7 +4,52 @@ const sampleSha256 =
   "26768acab231e27d5b5386fa126c6abab4473ec8f91c87a83f2e3a65d5d178c9";
 const origin = "https://npc.ing";
 const uid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-const pause = (n) => new Promise((done) => setTimeout(done, n));
+function pause(ms, signal) {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+function invalidReply() {
+  return new NPCError(
+    "invalid_response",
+    "Expected a character job with a matching ID and valid state.",
+  );
+}
+function decodeJob(row, expected) {
+  if (
+    typeof row?.id !== "string" ||
+    !uid.test(row.id) ||
+    (expected !== undefined && row.id !== expected)
+  )
+    throw invalidReply();
+  if (["planning", "queued", "rendering", "failed"].includes(row.state))
+    return row;
+  if (
+    row.state !== "ready" ||
+    typeof row.asset !== "string" ||
+    !row.asset ||
+    !Number.isSafeInteger(row.bytes) ||
+    row.bytes < 0 ||
+    typeof row.sha256 !== "string" ||
+    !/^[0-9a-f]{64}$/.test(row.sha256) ||
+    !Number.isSafeInteger(row.downloadUntil) ||
+    !Number.isFinite(row.walkMetersPerSecond) ||
+    row.walkMetersPerSecond <= 0 ||
+    !Array.isArray(row.clips) ||
+    !row.clips.every((clip) => clip === "Idle" || clip === "Walk")
+  )
+    throw invalidReply();
+  return row;
+}
 async function checksum(data) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))]
     .map((v) => v.toString(16).padStart(2, "0"))
@@ -30,7 +75,7 @@ export function client(key) {
   if (!/^[a-zA-Z0-9_-]{43,128}$/.test(key ?? ""))
     throw new NPCError("invalid_key", "Use a valid project key.");
   const check = (id) => {
-    if (!uid.test(id))
+    if (typeof id !== "string" || !uid.test(id))
       throw new NPCError("invalid_id", "Use a lowercase UUID.");
   };
   async function request(path, options = {}, binary = false) {
@@ -38,13 +83,14 @@ export function client(key) {
     try {
       res = await fetch(origin + path, {
         ...options,
-        signal: AbortSignal.timeout(65000),
+        signal: options.signal ?? AbortSignal.timeout(65000),
         redirect: "error",
         cache: "no-store",
         credentials: "omit",
         headers: { ...options.headers, Authorization: "Bearer " + key },
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof SyntaxError) throw invalidReply();
       throw new NPCError(
         "connection",
         "Connection interrupted. Retry the same action.",
@@ -64,7 +110,8 @@ export function client(key) {
     }
     try {
       return await (binary ? res.arrayBuffer() : res.json());
-    } catch {
+    } catch (error) {
+      if (error instanceof SyntaxError) throw invalidReply();
       throw new NPCError(
         "connection",
         "Response interrupted. Retry the same action.",
@@ -73,40 +120,70 @@ export function client(key) {
       );
     }
   }
-  function status(id) {
+  function job(id) {
     check(id);
-    return request("/v1/characters/" + id);
-  }
-  async function wait(
-    id,
-    { onState = () => {}, signal, timeout = 600000 } = {},
-  ) {
-    const end = Date.now() + timeout;
-    let last;
-    while (Date.now() < end) {
-      signal?.throwIfAborted();
-      let row;
-      try {
-        row = await status(id);
-      } catch (e) {
-        if (![0, 429, 503].includes(e.status)) throw e;
-        await pause(Math.min(60, e.retryAfter || 5) * 1000);
-        continue;
+    const status = (signal) =>
+      request("/v1/characters/" + id, { signal }).then((row) =>
+        decodeJob(row, id),
+      );
+    async function wait({ onState = () => {}, signal, timeout = 600000 } = {}) {
+      const end = Date.now() + timeout;
+      function remaining() {
+        signal?.throwIfAborted();
+        const left = end - Date.now();
+        if (!(left > 0))
+          throw new NPCError(
+            "pending",
+            "The job is taking longer. Resume with its ID.",
+          );
+        return left;
       }
-      if (last !== row.state) onState(row);
-      last = row.state;
-      if (last === "ready") return row;
-      if (last === "failed")
-        throw new NPCError(
-          "failed",
-          "No model was delivered. Your credit was released. Try a new request.",
+      let last;
+      for (;;) {
+        const deadline = AbortSignal.timeout(
+          Math.ceil(Math.min(65000, remaining())),
         );
-      await pause(4000);
+        const attempt = signal ? AbortSignal.any([signal, deadline]) : deadline;
+        let row;
+        try {
+          row = await status(attempt);
+        } catch (e) {
+          const left = remaining();
+          if (
+            !(e.status === 0 && e.code === "connection") &&
+            e.status !== 429 &&
+            e.status !== 503
+          )
+            throw e;
+          await pause(
+            Math.min(left, Math.min(60, e.retryAfter || 5) * 1000),
+            signal,
+          );
+          continue;
+        }
+        // The response or its body may have finished after the caller stopped waiting.
+        remaining();
+        if (last !== row.state) onState({ ...row });
+        remaining();
+        last = row.state;
+        if (last === "ready") return row;
+        if (last === "failed")
+          throw new NPCError(
+            "failed",
+            "No model was delivered. Your credit was released. Try a new request.",
+          );
+        await pause(Math.min(4000, remaining()), signal);
+      }
     }
-    throw new NPCError(
-      "pending",
-      "The job is taking longer. Resume with its ID.",
-    );
+    return {
+      id,
+      status: () => status(),
+      wait,
+      async download(asset) {
+        if (asset?.id !== id) throw invalidReply();
+        return download(asset);
+      },
+    };
   }
   async function download(asset) {
     check(asset.id);
@@ -155,10 +232,15 @@ export function client(key) {
           "Idempotency-Key": action,
         },
         body: JSON.stringify({ brief }),
-      });
+      }).then((row) => decodeJob(row));
     },
-    status,
-    wait,
+    job,
+    status(id) {
+      return job(id).status();
+    },
+    async wait(id, options) {
+      return job(id).wait(options);
+    },
     download,
   };
 }
@@ -274,11 +356,12 @@ Files are never overwritten.`);
     id = (await npc.create(args[0], action)).id;
     console.error(JSON.stringify({ id }));
   }
-  const ready = await npc.wait(id, {
+  const handle = npc.job(id);
+  const ready = await handle.wait({
     onState: ({ state }) => console.error(JSON.stringify({ id, state })),
   });
   const output = args[1] || id + ".glb";
-  await write(output, await npc.download(ready));
+  await write(output, await handle.download(ready));
   console.log(JSON.stringify({ ...ready, output }));
 }
 if (

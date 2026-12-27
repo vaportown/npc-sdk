@@ -62,7 +62,7 @@
   "homepage": "https://npc.ing/sdk/",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/sdk.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.175.0",
