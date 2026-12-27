@@ -302,6 +302,27 @@ function umbrella(parts, fine) {
     parts.add(new T2.TubeGeometry(bend, 10, 0.014, 6, false), rubber);
   }
 }
+function coffee(parts) {
+  const paper = 16379612, lid = 3156012;
+  function ring(path, color, dye = false) {
+    parts.add(new T2.LatheGeometry(path.map(([r, y]) => new T2.Vector2(r, y)), 24), color, dye);
+  }
+  ring([[4e-4, -0.048], [0.027, -0.048], [0.027, -0.055], [0.029, -0.055], [0.039, 0.052], [0.037, 0.053]], paper);
+  ring([[0.031, -0.03], [0.033, -0.03], [0.038, 0.026], [0.035, 0.026]], 12419147, true);
+  ring([
+    [0.037, 0.05],
+    [0.042, 0.05],
+    [0.042, 0.058],
+    [0.037, 0.059],
+    [0.036, 0.069],
+    [0.032, 0.069],
+    [0.028, 0.065],
+    [0.026, 0.066],
+    [4e-4, 0.066]
+  ], lid);
+  parts.add(new T2.SphereGeometry(4e-3, 8, 4).scale(0.7, 0.22, 1.7).translate(0.033, 0.069, 0), 788745);
+}
+var phoneScreen = { width: 0.069, height: 0.139, offset: 75e-4 };
 function phone(parts) {
   const edge = new T2.Shape();
   edge.moveTo(-0.03, -0.075);
@@ -314,7 +335,7 @@ function phone(parts) {
   edge.lineTo(-0.038, -0.067);
   edge.quadraticCurveTo(-0.038, -0.075, -0.03, -0.075);
   parts.add(new T2.ExtrudeGeometry(edge, { bevelEnabled: false, depth: 0.011, curveSegments: 3 }).translate(0, 0, -55e-4).rotateY(Math.PI / 2), 1646122);
-  parts.add(new T2.BoxGeometry(2e-3, 0.139, 0.069).translate(-65e-4, 0, 0), 4548232);
+  parts.add(new T2.BoxGeometry(2e-3, phoneScreen.height, phoneScreen.width).translate(1e-3 - phoneScreen.offset, 0, 0), 4548232);
   for (const h of [0.046, 0.062]) parts.add(new T2.CylinderGeometry(7e-3, 7e-3, 3e-3, 8).rotateZ(Math.PI / 2).translate(6e-3, h, 0.024), 527632);
 }
 function buildPropGeometry(kind, fine = true) {
@@ -322,6 +343,7 @@ function buildPropGeometry(kind, fine = true) {
   if (kind === "umbrella") umbrella(parts, fine);
   else if (kind === "stop_paddle") paddle(parts);
   else if (kind === "phone") phone(parts);
+  else if (kind === "coffee_cup") coffee(parts);
   else {
     const scarf = kind === "scarf", shades = kind === "sunglasses", goggles = kind === "goggles";
     const source = buildHeadAccessories({
@@ -356,7 +378,7 @@ function propMaterial() {
 // src/sdk/hand-props.ts
 function drawHandProp(item, paint, palm, other, tilt = 0) {
   const { x, y, z } = palm;
-  const wood = 9789757, black = 2631987, steel = 6779258;
+  const wood2 = 9789757, black = 2631987, steel = 6779258;
   const ax = other ? other.x - x : 0.12, ay = other ? other.y - y : 0.14, az = other ? other.z - z : -0.12;
   function layer(h, diameter, thickness, color) {
     paint.part(x + h * Math.sin(tilt), y + h * Math.cos(tilt), z, diameter, thickness, diameter, color, tilt);
@@ -376,7 +398,7 @@ function drawHandProp(item, paint, palm, other, tilt = 0) {
       paint.part(x, y + 8e-3, z, 0.161, 0.019, 0.166, 7904320);
       break;
     case "hammer":
-      paint.part(x, y + 0.045, z, 0.044, 0.33, 0.042, wood);
+      paint.part(x, y + 0.045, z, 0.044, 0.33, 0.042, wood2);
       paint.part(x, y + 0.19, z, 0.19, 0.068, 0.063, steel);
       break;
     case "racket":
@@ -407,10 +429,10 @@ function drawHandProp(item, paint, palm, other, tilt = 0) {
     case "guitar":
       paint.part(x - 0.027, y - 0.018, z, 0.107, 0.307, 0.331, 12218165, 0.13);
       paint.part(x + 0.031, y, z, 0.01, 0.089, 0.089, 3745049);
-      paint.link(x - 0.013, y + 0.018, z - 0.086, x - 0.013, y + 0.166, z - 0.626, 0.055, wood);
+      paint.link(x - 0.013, y + 0.018, z - 0.086, x - 0.013, y + 0.166, z - 0.626, 0.055, wood2);
       break;
     case "paintbrush":
-      paint.link(x, y, z, x + 0.26, y + 0.08, z, 0.018, wood);
+      paint.link(x, y, z, x + 0.26, y + 0.08, z, 0.018, wood2);
       paint.part(x + 0.28, y + 0.09, z, 0.05, 0.028, 0.028, 13517604);
       break;
     case "binoculars":
@@ -423,7 +445,7 @@ function drawHandProp(item, paint, palm, other, tilt = 0) {
       break;
     case "shovel": {
       const extension = Math.min(5, (y - 0.096) / Math.max(0.1, -ay));
-      paint.link(x, y, z, x + ax * extension, 0.1, z + az * extension, 0.032, wood);
+      paint.link(x, y, z, x + ax * extension, 0.1, z + az * extension, 0.032, wood2);
       paint.part(x + ax * extension, 0.117, z + az * extension, 0.18, 0.218, 0.046, steel, 0.2);
       break;
     }
@@ -433,12 +455,96 @@ function drawHandProp(item, paint, palm, other, tilt = 0) {
       break;
   }
 }
+
+// src/sdk/walking-props.ts
+function walkingProp(start) {
+  if (start.talking || start.speed > 1.85) return "none";
+  if (start.rain > 0.03 && (start.umbrella ?? start.umbrellaRoll < Math.min(0.82, 0.38 + start.rain)))
+    return "umbrella";
+  return start.phoneRoll < 0.19 ? "phone" : "none";
+}
+function drawLeash(paint, palm, collar) {
+  paint.link(palm.x, palm.y, palm.z, collar.x, collar.y, collar.z, 0.021, 7745322);
+}
+
+// src/sdk/rider-helmet.ts
+function drawRiderHelmet(paint, [x, y, z], detail = "near") {
+  if (detail === "shadow") {
+    paint.shell([x + 0.03, y + 0.16, z], [0.125, 0.14, 0.11]);
+    return;
+  }
+  paint.shell([x + 0.03, y + 0.17, z], [0.135, 0.13, 0.118]);
+  paint.visor([x + 0.085, y + 0.14, z], [0.085, 0.07, 0.092]);
+  if (detail === "near") for (const sign of [-1, 1]) {
+    paint.trim([
+      [x + 0.165, y + 0.175, z],
+      [x + 0.139, y + 0.187, z + sign * 0.069],
+      [x + 0.061, y + 0.18, z + sign * 0.115]
+    ], [5e-3, 7e-3, 7e-3], [6e-3, 6e-3, 8e-3]);
+  }
+}
+
+// src/sdk/water-gear.ts
+var carbon = 2108727;
+var navy = 2441557;
+var wood = 13013087;
+var metal = 7570825;
+var red = 13325120;
+function drawWaterGear(kind, paint, origin = [0, 0, 0]) {
+  const [x, y, z] = origin;
+  const point = (a, b, c = 0) => [x + a, y + b, z + c];
+  if (kind === "kite_bar") {
+    paint.bar(point(-0.24, 0), point(0.24, 0), 0.019, carbon);
+  } else if (kind === "sculling_oars") {
+    for (const sign of [-1, 1]) {
+      paint.bar(point(0.16 * sign, 0), point(2.25 * sign, -0.38, 0.82), 0.016, wood);
+      paint.bar(point(0.15 * sign, 2e-3, -4e-3), point(0.41 * sign, -0.046, 0.1), 0.024, carbon);
+      paint.box(x + 2.32 * sign, y - 0.41, z + 0.84, 0.42, 0.025, 0.12, red);
+    }
+  } else if (kind === "fishing_rod") {
+    const grip = (d) => point(-d, d * 1.67 / 2.05);
+    const tip = point(-2.91, 1.9);
+    paint.bar(grip(-0.045), grip(0.228), 0.014, wood);
+    paint.bar(grip(0.228), grip(0.262), 0.016, metal);
+    paint.bar(grip(0.262), grip(2.05), 0.01, navy);
+    paint.bar(grip(2.05), tip, 6e-3, navy);
+    paint.bar(tip, point(-4.6, -1.22), 2e-3, 16774364);
+    paint.bar(grip(0.244), point(-0.251, 0.107), 9e-3, carbon);
+    const rim = (i, offset) => point(0.048 * Math.sin(i * Math.PI / 6) - 0.251, 0.048 * Math.cos(i * Math.PI / 6) + 0.107, offset);
+    for (let i = 0; i < 12; i++) {
+      paint.quad(rim(i, 0.032), rim(i + 1, 0.032), rim(i + 1, -0.032), rim(i, -0.032), metal);
+      for (const face of [-1, 1])
+        paint.triangle(rim(i, 0.032 * face), rim(i + 1, 0.032 * face), point(-0.251, 0.107, 0.041 * face), carbon);
+    }
+    paint.box(x - 4.6, y - 1.33, z, 0.12, 0.27, 0.12, red);
+  } else if (kind === "kayak_paddle") {
+    paint.sweep(origin, [[-0.843, 0, 0.016, 0.016], [0.843, 0, 0.016, 0.016]], () => carbon, 10);
+    for (const sign of [-1, 1]) {
+      const section = (along, width, height, camber = 0) => [sign * along, camber, width, height];
+      paint.sweep(origin, [section(0.257, 0.018, 0.018), section(0.464, 0.018, 0.018)], () => navy, 10);
+      paint.sweep(origin, [section(0.674, 0.019, 0.019), section(0.686, 0.04, 0.04), section(0.696, 0.02, 0.02)], () => carbon, 10);
+      paint.sweep(origin, [
+        section(0.727, 0.017, 0.017),
+        section(0.81, 0.032, 0.017),
+        section(0.91, 0.067, 0.013),
+        section(1.045, 0.087, 9e-3, 8e-3),
+        section(1.141, 0.086, 8e-3, 0.014),
+        section(1.19, 0.047, 6e-3, 0.022)
+      ], (side, i) => i === 5 ? 14703396 : side === 0 ? 16766825 : 15969844, 10);
+    }
+  }
+}
 export {
   buildHeadAccessories,
   buildPropGeometry,
   disposeHeadAccessories,
   drawCrowdWearables,
   drawHandProp,
+  drawLeash,
+  drawRiderHelmet,
+  drawWaterGear,
+  phoneScreen,
   propMaterial,
-  umbrellaStyle
+  umbrellaStyle,
+  walkingProp
 };

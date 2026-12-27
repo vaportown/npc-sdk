@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { buildPropGeometry, drawHandProp, propMaterial, umbrellaStyle } from "@npc.ing/sdk/wearables";
+import { buildPropGeometry, drawHandProp, propMaterial, umbrellaStyle, drawRiderHelmet, drawWaterGear, walkingProp, drawLeash, phoneScreen } from "@npc.ing/sdk/wearables";
 
 test("the stop paddle has an octagonal rim and a legible legend on each side", () => {
   const g = buildPropGeometry("stop_paddle");
@@ -23,7 +23,7 @@ test("the stop paddle has an octagonal rim and a legible legend on each side", (
 });
 
 test("the prop library returns one indexed mesh per kind in the wearer's frame", () => {
-  for (const kind of ["phone","umbrella","stop_paddle","goggles","sunglasses","scarf",
+  for (const kind of ["coffee_cup","phone","umbrella","stop_paddle","goggles","sunglasses","scarf",
                       "cap","beanie","sun_hat","hard_hat","bike_helmet","ski_helmet"]) {
     const g = buildPropGeometry(kind);
     assert.ok(g.index.count > 0 && g.index.count%3 === 0);
@@ -69,4 +69,51 @@ test("every hand tool reaches the supplied renderer with finite coordinates", ()
     drawHandProp(tool,{part:record,link:record},new T.Vector3(.3,1,.15),new T.Vector3(.4,1.2,-.15));
     assert.ok(parts.length>0 && parts.flat().every(Number.isFinite), tool);
   }
+});
+
+test("speed, talking and weather select a prop at the start of a walk", () => {
+  const start = { speed: 1, talking: false, rain: 0, umbrellaRoll: .1, phoneRoll: .02 };
+  assert.equal(walkingProp(start), "phone");
+  assert.equal(walkingProp({...start, rain: 1}), "umbrella");
+  assert.equal(walkingProp({...start, rain: 1, umbrella: false}), "phone");
+  assert.equal(walkingProp({...start, talking:true}), "none");
+  assert.equal(walkingProp({...start, speed:3}), "none");
+  let points;
+  drawLeash({ link(...v){ points = v; } }, new T.Vector3(1,2,3), new T.Vector3(4,5,6));
+  assert.deepEqual(points.slice(0,6), [1,2,3,4,5,6]);
+});
+
+test("outdoor gear attaches to the rider, paddler, and fishing pole grip", () => {
+  for (const [lod,n] of [["near",4],["far",2],["shadow",1]]) {
+    const calls=[];
+    const push = (...args)=>calls.push(args);
+    drawRiderHelmet({ shell:push, visor:push, trim:push }, [1,2,3], lod);
+    assert.equal(calls.length,n);
+    assert.equal(calls[0][0][2],3);
+  }
+  for(const kind of ["fishing_rod","kite_bar","sculling_oars","kayak_paddle"]) {
+    function draw(offset) {
+      const points=[];
+      drawWaterGear(kind,{
+        bar(a,b){points.push(a,b);},
+        quad(a,b,c,d){points.push(a,b,c,d);},
+        triangle(a,b,c){points.push(a,b,c);},
+        box(x,y,z){points.push([x,y,z]);},
+        sweep(at){points.push(at);}
+      },offset);
+      return points;
+    }
+    const origin=draw([0,0,0]), other=draw([1,2,3]);
+    assert.ok(origin.length>0);
+    for(const [i,v] of origin.entries())for(let j=0;j<3;j++)
+      assert.ok(Math.abs(other[i][j]-v[j]-j-1)<1e-9);
+  }
+});
+
+test("a live viewfinder sits on the front of the phone", () => {
+  const g=buildPropGeometry("phone");
+  g.computeBoundingBox();
+  assert.ok(Math.abs(g.boundingBox.min.x + phoneScreen.offset)<1e-6);
+  assert.ok(phoneScreen.width<2*g.boundingBox.max.z && phoneScreen.height<2*g.boundingBox.max.y);
+  g.dispose();
 });

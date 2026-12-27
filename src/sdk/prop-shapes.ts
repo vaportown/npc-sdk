@@ -4,7 +4,7 @@ import * as T from "three";
 import type { HeadwearProp } from "./wardrobe";
 import { buildHeadAccessories, disposeHeadAccessories } from "./headwear";
 
-export type PropShape = "stop_paddle" | "umbrella" | "phone" | "scarf" | "sunglasses" | "goggles" | Exclude<HeadwearProp, "none">;
+export type PropShape = "coffee_cup" | "stop_paddle" | "umbrella" | "phone" | "scarf" | "sunglasses" | "goggles" | Exclude<HeadwearProp, "none">;
 const white = 0xffffff, enamel = 0xbe1725, nickel = 0xbcc1c3, rubber = 0x252a2e;
 type Point = [number, number, number];
 
@@ -141,6 +141,22 @@ function umbrella(parts: Parts, fine: boolean) {
   }
 }
 
+function coffee(parts: Parts) {
+  // The sleeve is the origin. Raised lid, sipping lip, seam, and rolled base.
+  const paper=0xf9eedc, lid=0x30282c;
+  function ring(path: [number,number][], color: number, dye=false) {
+    parts.add(new T.LatheGeometry(path.map(([r,y])=>new T.Vector2(r,y)), 24),color,dye);
+  }
+  ring([[.0004,-.048],[.027,-.048],[.027,-.055],[.029,-.055],[.039,.052],[.037,.053]],paper);
+  ring([[.031,-.03],[.033,-.03],[.038,.026],[.035,.026]],0xbd804b,true);
+  ring([[.037,.05],[.042,.05],[.042,.058],[.037,.059],[.036,.069],[.032,.069],
+    [.028,.065],[.026,.066],[.0004,.066]],lid);
+  parts.add(new T.SphereGeometry(.004,8,4).scale(.7,.22,1.7).translate(.033,.069,0),0x0c0909);
+}
+
+/** The screen faces -X. Place a live display at this offset from the grip. */
+export const phoneScreen = { width: .069, height: .139, offset: .0075 } as const;
+
 function phone(parts: Parts) {
   const edge=new T.Shape();
   edge.moveTo(-.03,-.075);
@@ -149,7 +165,7 @@ function phone(parts: Parts) {
   edge.lineTo(-.03,.075);edge.quadraticCurveTo(-.038,.075,-.038,.067);
   edge.lineTo(-.038,-.067);edge.quadraticCurveTo(-.038,-.075,-.03,-.075);
   parts.add(new T.ExtrudeGeometry(edge,{bevelEnabled:false,depth:.011,curveSegments:3}).translate(0,0,-.0055).rotateY(Math.PI/2),0x191e2a);
-  parts.add(new T.BoxGeometry(.002,.139,.069).translate(-.0065,0,0),0x456688);
+  parts.add(new T.BoxGeometry(.002,phoneScreen.height,phoneScreen.width).translate(.001-phoneScreen.offset,0,0),0x456688);
   for(const h of [.046,.062])parts.add(new T.CylinderGeometry(.007,.007,.003,8).rotateZ(Math.PI/2).translate(.006,h,.024),0x080d10);
 }
 
@@ -160,6 +176,7 @@ export function buildPropGeometry(kind: PropShape, fine = true): T.BufferGeometr
   if(kind==="umbrella") umbrella(parts, fine);
   else if(kind==="stop_paddle") paddle(parts);
   else if(kind==="phone") phone(parts);
+  else if(kind==="coffee_cup") coffee(parts);
   else {
     const scarf = kind==="scarf", shades = kind==="sunglasses", goggles = kind==="goggles";
     const source = buildHeadAccessories({headwear:scarf||shades||goggles?"none":kind, headwearColor:white,

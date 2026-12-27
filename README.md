@@ -104,6 +104,10 @@ rightGrip.add(paddle);
 
 For a crowd, share the geometry and material in an `InstancedMesh`. Use `umbrellaStyle(seed)` for a repeatable fabric color and width. Set the instance color to tint the canopy and scale X and Z by the width. Use `buildPropGeometry("umbrella", false)` for distant walkers. To draw other tools through your own renderer, pass `drawHandProp` a painter with `part` and `link` methods and the hand positions. Dispose of shared geometries and materials after the last wearer releases them.
 
+For outdoor scenes, call `walkingProp` once when the person enters the view and keep the result until they leave. A walk can start with a phone, an umbrella, or empty hands. Keeping that choice stable prevents a slowdown or conversation from changing the visible prop.
+
+The adapter also provides `drawLeash`, `drawRiderHelmet`, and `drawWaterGear` for renderers that batch their own geometry. Use `buildPropGeometry("coffee_cup")` for a cup with a sleeve and lid. Use `phoneScreen` to align a live viewfinder on the phone’s negative X face.
+
 ## Build and run examples locally
 
 ```sh
