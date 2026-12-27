@@ -60,7 +60,7 @@ export declare function population(seed: number, place?: Location | {
         older: number;
     }>;
     human(index: number, rig?: number, adult?: boolean, env?: EnvironmentContext): Human;
-    /** Convenience: return the complete resident bundle (Human + Persona + OutfitPlan). */
+    /** The environment location takes precedence for clothing. Identity stays with the cast. */
     resident(index: number, options?: {
         rig?: number;
         adult?: boolean;
