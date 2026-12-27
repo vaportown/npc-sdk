@@ -3771,84 +3771,84 @@ function population(seed, place) {
   const demographics = profile(location);
   const offset = mix4(seed ^ 4065832073);
   const latitude = Number.isFinite(location?.lat) ? Math.abs(location.lat) : 38;
+  const hasJacket = (rig) => rig === 0 || rig === 1 || rig === 3 || rig === 6;
+  function baseHuman(index, rig, adult) {
+    if (!Number.isSafeInteger(index) || index < 0 || index > 4294967295)
+      throw new RangeError("Invalid resident index");
+    if (rig !== void 0 && (!Number.isInteger(rig) || rig < 0 || rig >= looks))
+      throw new RangeError("Unknown human rig");
+    const key = mix4(index ^ mix4(seed));
+    const q = (offset + Math.imul(index, 2654435769) >>> 0) / 4294967296;
+    const { age, female } = demographics.sample(q, adult);
+    const warm = draw4(key, 24) < clamp2(0.13, (latitude - 11) * 0.013, 0.79);
+    const second = draw4(key, 2) < 0.5;
+    const isFem = rig !== void 0 ? rig % 2 === 0 : draw4(key, 1) < female;
+    const selected = rig ?? (isFem ? warm ? second ? 0 : 6 : second ? 2 : 4 : warm ? second ? 1 : 3 : second ? 5 : 7);
+    const broad = selected % 2;
+    const adultHeight = 1.632 + 0.123 * broad + 0.068 * bell(key, 3);
+    const growth = clamp2(0, (age - 5) / (11 + 2 * broad), 1);
+    const height = clamp2(
+      1.16,
+      1.125 + (adultHeight - 1.125) * growth + 0.043 * (1 - growth) * bell(key, 3) - Math.max(0, age - 58) * 16e-4,
+      2.06
+    );
+    const fitness = clamp2(
+      0.25,
+      0.74 + 0.14 * bell(key, 140) - Math.max(0, age - 58) * 4e-3,
+      0.98
+    );
+    const build = clamp2(0.08, 0.37 + 0.175 * bell(key, 7) - (fitness - 0.7) * 0.14, 0.88);
+    const width = clamp2(0.81, 0.84 + 0.27 * build + 0.03 * (fitness - 0.65) + 0.028 * bell(key, 11), 1.24);
+    const stride = clamp2(0.84, 0.96 + 0.2 * (height - 1.6) + 0.038 * bell(key, 15), 1.15);
+    const energy = clamp2(0.1, 0.5 + 0.34 * (draw4(mix4(key ^ 1229210958), 12) + draw4(mix4(key ^ 1229210958), 13) - 1), 0.96);
+    const paceFactor = 0.94 + 0.16 * (energy - 0.5);
+    const pace = clamp2(
+      0.76,
+      (1.375 + 0.145 * bell(key, 19)) * stride * paceFactor - Math.max(0, age - 67) * 7e-3,
+      1.88
+    );
+    const silver = draw4(key, 23) < clamp2(0, (age - 39) / 42, 0.88);
+    return {
+      seed: key,
+      age,
+      rig: selected,
+      height,
+      width,
+      build,
+      fitness,
+      stride,
+      pace,
+      skin: skin[Math.floor(draw4(key, 25) * skin.length)],
+      hair: hair[silver ? 5 : pick4(roots, key, 26)],
+      hairStyle: rig !== void 0 ? cuts[selected] : Math.floor(draw4(key, 27) * 9),
+      glasses: draw4(key, 28) < 0.087 + age * 49e-4,
+      beard: age >= 18 && broad && draw4(key, 29) < 0.34 ? 1 + Math.floor(draw4(key, 30) * 3) : 0,
+      shirt: shirtsRgb[pick4(everyday, key, 31)],
+      trousers: leggings[pick4(denim, key, 32)],
+      print: draw4(key, 33) < 0.52 ? 0 : 1 + Math.floor(draw4(key, 34) * 5),
+      jacket: hasJacket(selected)
+    };
+  }
+  function dressed(h, env, pinned) {
+    const who = personaOf(h, location);
+    const outfit3 = composeOutfit(who, { ...env, location: env?.location ?? location }, { glasses: h.glasses });
+    const rig = env && !pinned ? outfit3.crowd.rig : h.rig;
+    const human = rig === h.rig ? h : { ...h, rig, jacket: hasJacket(rig) };
+    return { human, persona: who, outfit: outfit3 };
+  }
   return {
     location,
     source: demographics.source,
     mix: demographics.mix,
     // A stable slot can be revisited without replaying the rest of the cast.
-    // Consecutive slots spread out over the CDF even on a short pier.
     human(index, rig, adult = false, env) {
-      if (!Number.isSafeInteger(index) || index < 0 || index > 4294967295)
-        throw new RangeError("Invalid resident index");
-      if (rig !== void 0 && (!Number.isInteger(rig) || rig < 0 || rig >= looks))
-        throw new RangeError("Unknown human rig");
-      const key = mix4(index ^ mix4(seed));
-      const q = (offset + Math.imul(index, 2654435769) >>> 0) / 4294967296;
-      const { age, female } = demographics.sample(q, adult);
-      const warm = draw4(key, 24) < clamp2(0.13, (latitude - 11) * 0.013, 0.79);
-      const second = draw4(key, 2) < 0.5;
-      const isFem = rig !== void 0 ? rig % 2 === 0 : draw4(key, 1) < female;
-      let selected;
-      if (rig !== void 0) {
-        selected = rig;
-      } else if (env) {
-        const p = persona(key, { age, presentation: isFem ? "feminine" : "masculine", location });
-        selected = composeOutfit(p, { ...env, location }).crowd.rig;
-      } else {
-        selected = isFem ? warm ? second ? 0 : 6 : second ? 2 : 4 : warm ? second ? 1 : 3 : second ? 5 : 7;
-      }
-      const broad = selected % 2;
-      const adultHeight = 1.632 + 0.123 * broad + 0.068 * bell(key, 3);
-      const growth = clamp2(0, (age - 5) / (11 + 2 * broad), 1);
-      const height = clamp2(
-        1.16,
-        1.125 + (adultHeight - 1.125) * growth + 0.043 * (1 - growth) * bell(key, 3) - Math.max(0, age - 58) * 16e-4,
-        2.06
-      );
-      const fitness = clamp2(
-        0.25,
-        0.74 + 0.14 * bell(key, 140) - Math.max(0, age - 58) * 4e-3,
-        0.98
-      );
-      const build = clamp2(0.08, 0.37 + 0.175 * bell(key, 7) - (fitness - 0.7) * 0.14, 0.88);
-      const width = clamp2(0.81, 0.84 + 0.27 * build + 0.03 * (fitness - 0.65) + 0.028 * bell(key, 11), 1.24);
-      const stride = clamp2(0.84, 0.96 + 0.2 * (height - 1.6) + 0.038 * bell(key, 15), 1.15);
-      const energy = clamp2(0.1, 0.5 + 0.34 * (draw4(mix4(key ^ 1229210958), 12) + draw4(mix4(key ^ 1229210958), 13) - 1), 0.96);
-      const paceFactor = 0.94 + 0.16 * (energy - 0.5);
-      const pace = clamp2(
-        0.76,
-        (1.375 + 0.145 * bell(key, 19)) * stride * paceFactor - Math.max(0, age - 67) * 7e-3,
-        1.88
-      );
-      const silver = draw4(key, 23) < clamp2(0, (age - 39) / 42, 0.88);
-      const jacket = selected === 0 || selected === 1 || selected === 3 || selected === 6;
-      return {
-        seed: key,
-        age,
-        rig: selected,
-        height,
-        width,
-        build,
-        fitness,
-        stride,
-        pace,
-        skin: skin[Math.floor(draw4(key, 25) * skin.length)],
-        hair: hair[silver ? 5 : pick4(roots, key, 26)],
-        hairStyle: rig !== void 0 ? cuts[selected] : Math.floor(draw4(key, 27) * 9),
-        glasses: draw4(key, 28) < 0.087 + age * 49e-4,
-        beard: age >= 18 && broad && draw4(key, 29) < 0.34 ? 1 + Math.floor(draw4(key, 30) * 3) : 0,
-        shirt: shirtsRgb[pick4(everyday, key, 31)],
-        trousers: leggings[pick4(denim, key, 32)],
-        print: draw4(key, 33) < 0.52 ? 0 : 1 + Math.floor(draw4(key, 34) * 5),
-        jacket
-      };
+      const h = baseHuman(index, rig, adult);
+      return env && rig === void 0 ? dressed(h, env, false).human : h;
     },
-    /** Convenience: return the complete resident bundle (Human + Persona + OutfitPlan). */
+    /** The environment location takes precedence for clothing. Identity stays with the cast. */
     resident(index, options = {}) {
-      const h = this.human(index, options.rig, options.adult ?? false, options.env);
-      const p = personaOf(h, location);
-      const outfitPlan = composeOutfit(p, { ...options.env, location }, { glasses: h.glasses });
-      return { human: h, persona: p, outfit: outfitPlan };
+      const h = baseHuman(index, options.rig, options.adult ?? false);
+      return dressed(h, options.env, options.rig !== void 0);
     }
   };
 }

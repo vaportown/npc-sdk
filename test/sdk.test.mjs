@@ -243,3 +243,28 @@ test("wearables dispose cleanly and TypeScript declarations typecheck strictly",
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("wardrobe uses the environment location without moving a resident's identity", () => {
+  const singapore = locate({ lat: 1.35, lon: 103.82 });
+  const tromso = locate({ lat: 69.65, lon: 18.96 });
+  assert.ok(singapore && tromso);
+  for (const place of [undefined, singapore]) {
+    const cast = population(42, place);
+    const home = cast.resident(0);
+    assert.deepEqual(home.human, cast.human(0));
+    if (!place) assert.deepEqual([home.human.seed, home.human.age, home.human.rig], [1612446537, 50, 2]);
+    assert.deepEqual(home.outfit, composeOutfit(home.persona, { location: place }, { glasses: home.human.glasses }));
+    for (const env of [{ location: singapore }, { location: tromso }, { location: tromso, temperatureC: 31 }, {}]) {
+      const expected = composeOutfit(home.persona, { location: place, ...env }, { glasses: home.human.glasses });
+      const visitor = cast.resident(0, { env });
+      assert.deepEqual(visitor.persona, home.persona);
+      assert.deepEqual(visitor.human, cast.human(0, undefined, false, env));
+      assert.equal(visitor.human.rig, expected.crowd.rig);
+      assert.deepEqual(visitor.outfit, expected);
+
+      const pinned = cast.resident(1, { rig: 3, adult: true, env });
+      assert.deepEqual(pinned.human, cast.human(1, 3, true));
+      assert.deepEqual(pinned.outfit, composeOutfit(pinned.persona, { location: place, ...env }, { glasses: pinned.human.glasses }));
+    }
+  }
+});
