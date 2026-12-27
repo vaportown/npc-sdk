@@ -1,6 +1,6 @@
 # Third-party notices and asset attributions
 
-`@npc.ing/sdk` is licensed under `MIT AND FSL-1.1-MIT` (see `LICENSE.md`).
+`@npc.ing/sdk` source code is licensed under the MIT License (see `LICENSE.md`).
 When you distribute compiled 3D character meshes, textures, or motion clips
 generated with the open-source Studio GLB pipeline, retain the applicable
 upstream notices and full Apache License 2.0 text below.

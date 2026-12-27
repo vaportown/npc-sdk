@@ -105,4 +105,4 @@ node examples/weather-wardrobe.mjs
 
 ## Licensing and third-party notices
 
-`@npc.ing/sdk` is licensed under `MIT AND FSL-1.1-MIT` (see [LICENSE.md](LICENSE.md)): newly authored procedural persona, wardrobe, dialogue, activity, 3D wearables, and open Studio generator modules are MIT-licensed, while bundled shared `cast` and `world` modules carry FSL-1.1-MIT. When distributing exported 3D Studio `.glb` assets, keep [NOTICE.md](NOTICE.md) with your build to preserve the required Apache 2.0, MIT, CC0, CC BY 3.0, and CC BY 4.0 upstream attributions.
+`@npc.ing/sdk` source code is licensed under the MIT License (see [LICENSE.md](LICENSE.md)). When distributing exported 3D Studio `.glb` assets, keep [NOTICE.md](NOTICE.md) with your build to preserve the required Apache 2.0, MIT, CC0, CC BY 3.0, and CC BY 4.0 upstream attributions.

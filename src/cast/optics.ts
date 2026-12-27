@@ -1,3 +1,5 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
 // Eyewear lives entirely in the outfit. A zero override inherits the
 // selected frame. The original accessory number stays in the low four bits.
 export const opticalChoices = {
