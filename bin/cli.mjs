@@ -125,7 +125,7 @@ async function cloud(args) {
       (values.out && (values.out.length !== 1 || !out.trim())) ||
       (values.action && (task !== "create" || values.action.length !== 1 || !uuid.test(action))) ||
       (task === "resume" && !uuid.test(input)) ||
-      (task === "create" && (!input.trim() || input === "--action" ||
+      (task === "create" && (!input.trim() || input.startsWith("-") ||
         input.length > 600 || /[\x00-\x1f\x7f]/.test(input)))) {
     throw new Error('Check the brief, job ID, and options with "npc-sdk help".');
   }

@@ -147,6 +147,8 @@ for (const [name, entry] of [["standalone", [standalone]], ["cloud", [cli, "clou
       ["create", brief, "--acton=" + action], ["create", brief, "--action=bad"],
       ["create", brief, "--action", action, "--action=" + id],
       ["create", brief, "--", "--action=" + action],
+      ["create", "--out", "draft.glb", "--", "--action=" + action],
+      ["create", "--", "--action=" + action, "draft.glb"],
       ["create", "a".repeat(601)], ["create", "two\nlines"],
       ["resume", id, "--action", action], ["resume", id, "--action=" + action],
     ]) {
