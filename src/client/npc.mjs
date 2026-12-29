@@ -244,8 +244,8 @@ export function client(key) {
     download,
   };
 }
-async function cli() {
-  const [, , task = "help", ...args] = process.argv;
+// Both Node entry points use the same project, receipts, and download path.
+export async function runCLI([task = "help", ...args]) {
   if (["help", "--help", "-h"].includes(task)) {
     console.log(`npc.ing  •  https://npc.ing/sdk/
 
@@ -372,7 +372,7 @@ if (
 ) {
   const { pathToFileURL } = await import("node:url");
   if (pathToFileURL(process.argv[1]).href === import.meta.url)
-    cli().catch((e) => {
+    runCLI(process.argv.slice(2)).catch((e) => {
       console.error(
         JSON.stringify({
           error: e.code || "failed",

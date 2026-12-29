@@ -207,8 +207,7 @@ function client(key) {
     download
   };
 }
-async function cli() {
-  const [, , task = "help", ...args] = process.argv;
+async function runCLI([task = "help", ...args]) {
   if (["help", "--help", "-h"].includes(task)) {
     console.log(`npc.ing  \u2022  https://npc.ing/sdk/
 
@@ -327,7 +326,7 @@ Files are never overwritten.`);
 if (typeof process !== "undefined" && process.versions?.node && process.argv[1] && import.meta.url.startsWith("file:")) {
   const { pathToFileURL } = await import("node:url");
   if (pathToFileURL(process.argv[1]).href === import.meta.url)
-    cli().catch((e) => {
+    runCLI(process.argv.slice(2)).catch((e) => {
       console.error(
         JSON.stringify({
           error: e.code || "failed",
@@ -341,5 +340,6 @@ if (typeof process !== "undefined" && process.versions?.node && process.argv[1] 
 export {
   NPCError,
   client,
-  newKey
+  newKey,
+  runCLI
 };
