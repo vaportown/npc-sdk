@@ -1,4 +1,6 @@
 export declare function newKey(): string;
+/** Runs the standalone Node client with arguments after the program name. */
+export declare function runCLI(args: readonly string[]): Promise<void>;
 export declare class NPCError extends Error {
   code: string;
   status: number;

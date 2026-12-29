@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { parseArgs } from "node:util";
 import {
   activities,
   activityById,
@@ -23,7 +24,7 @@ import {
   speakSolo,
   streetPortraitBundle,
 } from "../dist/index.mjs";
-import { client, newKey } from "../dist/client.mjs";
+import { newKey, NPCError, runCLI } from "../dist/client.mjs";
 
 const SAMPLE_SHA256 = "26768acab231e27d5b5386fa126c6abab4473ec8f91c87a83f2e3a65d5d178c9";
 
@@ -85,12 +86,64 @@ Commands:
   npc-sdk spec <seed> [--lat N --lon N --temp N --rain N --snow N --biome B --activity A --out spec.json]
   npc-sdk generate <seed> [--out character.glb --spec-out spec.json --lat N --lon N --temp N --snow N --biome B --activity A]
   npc-sdk sample [sample.glb]
+  npc-sdk cloud key
+  npc-sdk cloud create "brief" [--action UUID] [--out character.glb]
+  npc-sdk cloud resume JOB_ID [--out character.glb]
+
+Cloud creation sends a fictional adult description to OpenAI via Vercel.
+Set NPC_PROJECT_KEY or use a local trial saved in ~/.config/npc.ing.
+Read the action and job ID on stderr. If creation loses its reply, retry
+the same brief and project with --action UUID. Once you have a job ID,
+use resume to download it without creating another job. Choose a new
+output filename. Only the final result goes to stdout.
 
 Examples:
   npc-sdk persona 42 --lat 35.69 --lon 139.70
   npc-sdk wardrobe 17 --lat 46.02 --lon 7.75 --temp -6 --snow 0.8 --biome alpine_snow --activity downhill_skiing
   npc-sdk dialogue 12 48 --activity surfing --biome beach --temp 28 --rounds 3
   npc-sdk activities --biome alpine_snow --temp -4 --snow 0.6`);
+}
+
+async function cloud(args) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      action: { type: "string", multiple: true },
+      out: { type: "string", multiple: true },
+    },
+  });
+  const [task, input] = positionals;
+  if (task === "key" && args.length === 1) {
+    console.log(newKey());
+    return;
+  }
+  const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+  const action = values.action?.[0];
+  const out = values.out?.[0];
+  if (positionals.length !== 2 || !["create", "resume"].includes(task) ||
+      (values.out && (values.out.length !== 1 || !out.trim())) ||
+      (values.action && (task !== "create" || values.action.length !== 1 || !uuid.test(action))) ||
+      (task === "resume" && !uuid.test(input)) ||
+      (task === "create" && (!input.trim() || input.startsWith("-") ||
+        input.length > 600 || /[\x00-\x1f\x7f]/.test(input)))) {
+    throw new Error('Check the brief, job ID, and options with "npc-sdk help".');
+  }
+
+  // The standalone client owns trial persistence, action and job receipts,
+  // bounded polling, verified downloads, and exclusive file creation.
+  const command = [task, input];
+  if (out) command.push(resolve(out));
+  if (action) command.push("--action", action);
+  try {
+    await runCLI(command);
+  } catch (error) {
+    if (!(error instanceof NPCError)) throw error;
+    console.error(JSON.stringify({
+      error: error.code, message: error.message, retryAfter: error.retryAfter || undefined,
+    }));
+    process.exitCode = 1;
+  }
 }
 
 async function main() {
@@ -297,23 +350,7 @@ async function main() {
   }
 
   if (cmd === "cloud") {
-    const sub = f._[0];
-    if (sub === "key") {
-      console.log(newKey());
-      return;
-    }
-    if (sub === "create" && f._[1]) {
-      const key = process.env.NPC_PROJECT_KEY || newKey();
-      const api = client(key);
-      if (!process.env.NPC_PROJECT_KEY) await api.register();
-      const job = await api.create(f._[1], crypto.randomUUID());
-      const ready = await api.wait(job.id);
-      const glb = await api.download(ready);
-      const out = resolve(f.out || `${job.id}.glb`);
-      await writeFile(out, new Uint8Array(glb));
-      console.log(JSON.stringify({ ...ready, output: out }));
-      return;
-    }
+    return cloud(rest);
   }
 
   console.error(`Unknown command: ${cmd}. Run "npc-sdk help" for usage.`);

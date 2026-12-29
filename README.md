@@ -11,6 +11,18 @@ npx npc-sdk wardrobe 42 --lat 46.02 --lon 7.75 --temp -6 --snow 0.8 --biome alpi
 npx npc-sdk dialogue 12 48 --activity surfing --biome beach --temp 28 --rounds 3
 ```
 
+## Recover a cloud request
+
+Use a fictional adult description. Cloud creation sends the brief to OpenAI through Vercel and may use a project credit. Use the same project for retries. With `NPC_PROJECT_KEY` unset, the client saves a limited trial in `~/.config/npc.ing` on the first creation.
+
+```sh
+npx npc-sdk cloud create "An adult botanist" --out guide.glb
+```
+
+The command prints the action UUID to standard error before submitting the job. If the reply is lost, repeat the same brief with `--action UUID` using that value. A new action can start a second job.
+
+Once the client prints a job ID, use `npx npc-sdk cloud resume JOB_ID --out guide.glb` to finish the download. Resume sends no creation request. The client checks the file size and checksum, preserves any file already at the destination, and prints the final JSON to standard output.
+
 ## Capabilities
 
 | Module | What it generates | Dependencies |
