@@ -2,6 +2,9 @@
 var sampleSha256 = "26768acab231e27d5b5386fa126c6abab4473ec8f91c87a83f2e3a65d5d178c9";
 var origin = "https://npc.ing";
 var uid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+function validBrief(brief) {
+  return typeof brief === "string" && !!brief.trim() && brief.length <= 600 && !/[\x00-\x1f\x7f]/.test(brief);
+}
 function pause(ms, signal) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -183,7 +186,7 @@ function client(key) {
     register: () => request("/v1/projects", { method: "POST" }),
     create(brief, action) {
       check(action);
-      if (typeof brief !== "string" || !brief.trim() || brief.length > 600 || /[\x00-\x1f\x7f]/.test(brief))
+      if (!validBrief(brief))
         throw new NPCError(
           "invalid_request",
           "Use a single line with up to 600 characters."
@@ -228,9 +231,9 @@ Files are never overwritten.`);
   const fs = await import("node:fs/promises");
   const path = await import("node:path");
   const home = (await import("node:os")).homedir();
-  const write = async (file, bytes) => {
+  const write = async (file2, bytes) => {
     try {
-      await fs.writeFile(file, new Uint8Array(bytes), {
+      await fs.writeFile(file2, new Uint8Array(bytes), {
         flag: "wx",
         mode: 384
       });
@@ -264,8 +267,22 @@ Files are never overwritten.`);
     );
     return;
   }
+  const { parseArgs } = await import("node:util");
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { action: { type: "string", multiple: true } }
+    });
+  } catch {
+    throw new NPCError("usage", "Run node npc.mjs help");
+  }
+  const { positionals, values } = parsed;
+  const [input, file] = positionals;
+  if (positionals.length > (task === "status" ? 1 : 2) || positionals.some((v) => !v.trim() || v.startsWith("-")) || (task === "create" ? !validBrief(input) : !uid.test(input)) || values.action && (task !== "create" || values.action.length !== 1 || !uid.test(values.action[0])))
+    throw new NPCError("usage", "Run node npc.mjs help");
   const where = path.join(home, ".config", "npc.ing"), keyfile = path.join(where, "trial.key");
-  if (!args[0]) throw new NPCError("usage", "Run node npc.mjs help");
   let key = process.env.NPC_PROJECT_KEY;
   if (!key) {
     try {
@@ -288,16 +305,12 @@ Files are never overwritten.`);
   }
   const npc = client(key);
   if (task === "status") {
-    console.log(JSON.stringify(await npc.status(args[0])));
+    console.log(JSON.stringify(await npc.status(input)));
     return;
   }
-  let id = args[0];
-  const option = args.indexOf("--action");
-  if (option >= 0 && !uid.test(args[option + 1]))
-    throw new NPCError("usage", "Provide the UUID after --action.");
-  const action = option >= 0 ? args.splice(option, 2)[1] : crypto.randomUUID();
-  if (args.length > 2) throw new NPCError("usage", "Run node npc.mjs help");
+  let id = input;
   if (task === "create") {
+    const action = values.action?.[0] ?? crypto.randomUUID();
     if (!process.env.NPC_PROJECT_KEY) {
       try {
         await npc.register();
@@ -312,14 +325,14 @@ Files are never overwritten.`);
       }
     }
     console.error(JSON.stringify({ action }));
-    id = (await npc.create(args[0], action)).id;
+    id = (await npc.create(input, action)).id;
     console.error(JSON.stringify({ id }));
   }
   const handle = npc.job(id);
   const ready = await handle.wait({
     onState: ({ state }) => console.error(JSON.stringify({ id, state }))
   });
-  const output = args[1] || id + ".glb";
+  const output = file || id + ".glb";
   await write(output, await handle.download(ready));
   console.log(JSON.stringify({ ...ready, output }));
 }

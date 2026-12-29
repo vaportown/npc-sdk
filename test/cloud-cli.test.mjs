@@ -10,12 +10,13 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const cli = fileURLToPath(new URL("../bin/cli.mjs", import.meta.url));
+const standalone = fileURLToPath(new URL("../dist/client.mjs", import.meta.url));
 const id = "22222222-2222-4222-8222-222222222222";
 const action = "11111111-1111-4111-8111-111111111111";
 const brief = "An adult botanist";
 
 // Install before the CLI imports the client. No HTTP request leaves the test.
-function fixture(t) {
+function fixture(t, entry = [cli, "cloud"]) {
   const cwd = mkdtempSync(join(tmpdir(), "npc-cloud-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const mock = join(cwd, "service.mjs");
@@ -55,7 +56,7 @@ function fixture(t) {
   const calls = () => existsSync(join(cwd, "calls"))
     ? readFileSync(join(cwd, "calls"), "utf8").trim().split("\n").map(JSON.parse) : [];
   function run(step, args, trial = false) {
-    const result = spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, cli, "cloud", ...args], {
+    const result = spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, ...entry, ...args], {
       cwd, encoding: "utf8", timeout: 10000,
       env: {
         HOME: cwd, USERPROFILE: cwd, PATH: process.env.PATH,
@@ -130,3 +131,30 @@ test("cloud catches malformed ids and repeated or missing options before any cal
   }
   assert.deepEqual(calls(), []);
 });
+
+for (const [name, entry] of [["standalone", [standalone]], ["cloud", [cli, "cloud"]]]) {
+  test(name + " accepts an action with = and sends the exact receipt", (t) => {
+    const { run, calls } = fixture(t, entry);
+    const retry = run("lost", ["create", brief, "--action=" + action]);
+    assert.equal(retry.status, 1);
+    assert.deepEqual(calls(), [{ path: "/v1/characters", action, announced: true }]);
+  });
+
+  test(name + " rejects malformed retries before saving a key or enrolling a trial", (t) => {
+    const { cwd, run, calls } = fixture(t, entry);
+    for (const args of [
+      ["create", "  "], ["create", "--action", action], ["create", "--action=" + action],
+      ["create", brief, "--acton=" + action], ["create", brief, "--action=bad"],
+      ["create", brief, "--action", action, "--action=" + id],
+      ["create", brief, "--", "--action=" + action],
+      ["create", "a".repeat(601)], ["create", "two\nlines"],
+      ["resume", id, "--action", action], ["resume", id, "--action=" + action],
+    ]) {
+      const result = run("ready", args, true);
+      assert.equal(result.status, 1, args.join(" "));
+      assert.doesNotMatch(result.stderr, /no_key/);
+      assert.deepEqual(calls(), [], args.join(" "));
+      assert.equal(existsSync(join(cwd, ".config", "npc.ing", "trial.key")), false);
+    }
+  });
+}
